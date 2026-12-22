@@ -1,0 +1,33 @@
+# AXIORA
+
+AXIORA is a modular ERP foundation for React, NestJS, PostgreSQL, Prisma, and Keycloak.
+
+## Local setup
+
+1. Copy `.env.example` to `.env`.
+2. Copy `backend/.env.example` to `backend/.env`.
+3. Copy `frontend/.env.example` to `frontend/.env`.
+4. Start infrastructure: `docker compose up -d postgres keycloak`.
+5. Generate Prisma client and migrate:
+   - `cd backend`
+   - `npx prisma generate`
+   - `npx prisma db push`
+6. Start backend: `npm run start:dev`
+7. Start frontend: `cd ../frontend && npm run dev`
+
+Development URLs:
+
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3000/api
+- Keycloak: http://localhost:8080
+- Realm: `axiora`
+
+The Keycloak realm and bootstrap users are development-only. Configure production identities, secrets, HTTPS, themes, and policies separately.
+
+## Authentication notes
+
+- Keycloak owns credentials and password flows.
+- The application database stores Keycloak subject mappings and organization memberships.
+- Frontend tokens are held by Keycloak and not persisted by AXIORA.
+- Tenant APIs require `x-organization-id` and verify membership for the authenticated subject.
+- The frontend uses Authorization Code Flow with PKCE.

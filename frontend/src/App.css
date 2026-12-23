@@ -13,11 +13,7 @@ button, input { font: inherit; }
 .site-header { height:82px; background:rgba(255,255,255,.96); border-bottom:1px solid #edf2f2; position:relative; z-index:20; }
 .navbar { width:min(1180px,calc(100% - 48px)); height:100%; margin:auto; display:flex; align-items:center; justify-content:space-between; }
 .brand { display:inline-flex; align-items:center; gap:10px; text-decoration:none; color:#0f172a; font-size:18px; font-weight:850; letter-spacing:.12em; }
-.brand-mark { width:34px; height:34px; position:relative; display:inline-block; }
-.brand-mark span { position:absolute; width:10px; height:26px; background:#18a7ae; border-radius:8px 8px 2px 2px; transform-origin:bottom; bottom:3px; }
-.brand-mark span:nth-child(1) { left:2px; transform:rotate(-28deg); height:22px; }
-.brand-mark span:nth-child(2) { left:12px; }
-.brand-mark span:nth-child(3) { right:2px; transform:rotate(28deg); height:22px; }
+.brand-mark { width:34px; height:34px; display:block; object-fit:contain; }
 .nav-links { display:flex; align-items:center; gap:32px; }
 .nav-links a { text-decoration:none; color:#334155; font-size:14px; font-weight:650; }
 .nav-links a:hover { color:#18a7ae; }
@@ -269,9 +265,6 @@ footer .brand { color:#fff; }
 .public-site .brand {
   color: #151515;
   font-size: 17px;
-}
-.public-site .brand-mark span {
-  background: #42bc96;
 }
 .public-site .nav-links {
   gap: 28px;

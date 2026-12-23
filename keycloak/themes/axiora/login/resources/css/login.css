@@ -126,8 +126,8 @@ body, .login-pf, .login-pf body {
   color:#374151; font-size:12px; text-decoration:none;
 }
 .axiora-social-icon { width:18px; height:18px; display:grid; place-items:center; border-radius:50%; background:#f3f4f6; font-weight:800; }
-.axiora-registration { text-align:center; color:#7c8189; font-size:12px; margin:0; }
-.axiora-registration a { color:var(--axiora-primary); text-decoration:none; }
+.axiora-registration { text-align:center; color:#7c8189; font-size:13px; margin:18px 0 0; }
+.axiora-registration a { color:var(--axiora-primary); font-weight:600; text-decoration:none; }
 .axiora-registration a:hover { color:#0f766e; text-decoration:underline; }
 .axiora-alert {
   margin-bottom:16px; padding:10px 12px; border:1px solid #fecaca;

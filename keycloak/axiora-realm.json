@@ -3,6 +3,9 @@
   "enabled": true,
   "displayName": "AXIORA",
   "loginTheme": "axiora",
+  "attributes": {
+    "frontendBaseUrl": "http://localhost:5173"
+  },
   "registrationAllowed": true,
   "resetPasswordAllowed": true,
   "verifyEmail": false,

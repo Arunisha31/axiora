@@ -1,5 +1,27 @@
 # AXIORA
 
+## EC2 setup
+
+On an Ubuntu EC2 host, clone the repository and run:
+
+```bash
+cd ~/axiora
+chmod +x scripts/setup-ec2.sh
+./scripts/setup-ec2.sh
+```
+
+The script generates and saves a secure `POSTGRES_PASSWORD` in the root `.env`
+file, sets it on PostgreSQL (including an existing data volume), builds and
+starts Compose, and restricts `.env` permissions to the owning user.
+
+Do not commit `.env`. To use a specific password instead, create `.env` with:
+
+```dotenv
+POSTGRES_PASSWORD=your_alphanumeric_password
+```
+
+Use only letters, numbers, `_`, or `-` for the Compose database URL.
+
 AXIORA is a modular ERP foundation for React, NestJS, PostgreSQL, Prisma, and Keycloak.
 
 ## Local setup

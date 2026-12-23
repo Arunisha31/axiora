@@ -1,4 +1,6 @@
 FROM node:24-alpine AS build
+ARG DATABASE_URL
+ENV DATABASE_URL=${DATABASE_URL}
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci

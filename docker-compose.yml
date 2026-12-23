@@ -23,7 +23,10 @@ services:
       - ./keycloak/axiora-realm.json:/opt/keycloak/data/import/axiora-realm.json:ro
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        DATABASE_URL: "postgresql://axiora:${POSTGRES_PASSWORD:-axiora-dev-only}@postgres:5432/axiora?schema=public"
     environment:
       PORT: 3000
       CORS_ORIGINS: http://localhost:5173

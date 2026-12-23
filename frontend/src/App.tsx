@@ -31,6 +31,7 @@ let sessionInitialization: Promise<boolean> | null = null;
 let sessionInitializationFailed = false;
 
 function AuthProvider({ children }: { children: ReactNode }) {
+  const location = useLocation();
   const [ready, setReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -44,11 +45,13 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
     sessionInitialization = (async () => {
       try {
+        console.info('[AXIORA auth] Initializing Keycloak session');
         const loggedIn = await keycloak.init({
           onLoad: 'check-sso',
           pkceMethod: 'S256',
           checkLoginIframe: false,
         });
+        console.info('[AXIORA auth] Keycloak initialization completed', { loggedIn });
         setAuthenticated(loggedIn);
         setReady(true);
         setAuthError(null);
@@ -62,6 +65,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         }
         return loggedIn;
       } catch {
+        console.error('[AXIORA auth] Keycloak initialization failed');
         sessionInitialization = null;
         sessionInitializationFailed = true;
         setAuthenticated(false);
@@ -76,8 +80,11 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const publicPaths = ['/', '/organization-registration'];
-    if (!publicPaths.includes(window.location.pathname)) void ensureSession();
-  }, [ensureSession]);
+    if (!publicPaths.includes(location.pathname)) {
+      console.info('[AXIORA auth] Route requires session initialization', { pathname: location.pathname });
+      void ensureSession();
+    }
+  }, [ensureSession, location.pathname]);
 
   useEffect(() => {
     if (!authenticated) return;
@@ -110,8 +117,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
         window.location.assign('/dashboard');
         return;
       }
+      console.info('[AXIORA auth] Starting Keycloak login');
       await keycloak.login({ redirectUri: `${window.location.origin}/dashboard` });
     } catch {
+      console.error('[AXIORA auth] Keycloak login failed');
       setAuthError('Unable to start Keycloak sign-in. Please try again or contact your administrator.');
     }
   }, [ensureSession]);
@@ -267,8 +276,8 @@ function OrganizationRegistrationPage() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <AuthProvider>
         <Routes>
           <Route path="/" element={<PublicHomepage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -277,7 +286,7 @@ export default function App() {
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

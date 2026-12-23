@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Keycloak from 'keycloak-js';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import Navbar from './components/Navbar';
+import Hero from './components/Hero';
+import Highlights from './components/Highlights';
+import Features from './components/Features';
+import Footer from './components/Footer';
 import './App.css';
 
 const keycloak = new Keycloak({
@@ -14,7 +19,6 @@ type AuthContextValue = {
   authenticated: boolean;
   login: () => void;
   logout: () => void;
-  getToken: () => string | undefined;
   organizations: Array<{ id: string; name: string }>;
   activeOrganizationId: string | null;
   selectOrganization: (id: string) => void;
@@ -36,9 +40,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
       .then((loggedIn) => {
         setAuthenticated(loggedIn);
         setReady(true);
-        if (loggedIn) {
-          void keycloak.loadUserProfile().catch(() => undefined);
-        }
+        if (loggedIn) void keycloak.loadUserProfile().catch(() => undefined);
       })
       .catch(() => setReady(true));
   }, []);
@@ -53,8 +55,9 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!authenticated) return;
-    const headers = { Authorization: `Bearer ${keycloak.token}` };
-    void fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'}/auth/me`, { headers })
+    void fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'}/auth/me`, {
+      headers: { Authorization: `Bearer ${keycloak.token}` },
+    })
       .then((response) => (response.ok ? response.json() : null))
       .then((profile) => setOrganizations(profile?.organizations ?? []))
       .catch(() => setOrganizations([]));
@@ -65,7 +68,6 @@ function AuthProvider({ children }: { children: ReactNode }) {
     authenticated,
     login: () => void keycloak.login(),
     logout: () => void keycloak.logout({ redirectUri: window.location.origin }),
-    getToken: () => keycloak.token,
     organizations,
     activeOrganizationId,
     selectOrganization: (id) => {
@@ -83,6 +85,44 @@ const useAuth = () => {
   return context;
 };
 
+function PublicHomepage() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const handleLogin = () => {
+    if (auth.authenticated) navigate('/dashboard');
+    else auth.login();
+  };
+
+  return (
+    <div className="public-site">
+      <Navbar onLogin={handleLogin} />
+      <main>
+        <Hero />
+        <Highlights />
+        <Features />
+        <section className="about-section" id="about">
+          <span>About AXIORA</span>
+          <p>
+            AXIORA is a modular Enterprise Resource Planning platform designed to simplify
+            organizational operations through a centralized digital workspace. Starting with
+            healthcare, AXIORA is designed to support multiple industries through an extensible architecture.
+          </p>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+function LoginPage() {
+  const auth = useAuth();
+  useEffect(() => {
+    if (auth.ready && !auth.authenticated) auth.login();
+  }, [auth.ready, auth.authenticated, auth.login]);
+  if (auth.ready && auth.authenticated) return <Navigate to="/dashboard" replace />;
+  return <main className="page-state">Redirecting to AXIORA sign-in...</main>;
+}
+
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const location = useLocation();
@@ -90,15 +130,6 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   if (!auth.authenticated) return <Navigate to="/login" replace state={{ from: location }} />;
   if (!auth.activeOrganizationId) return <Navigate to="/organizations" replace />;
   return children;
-}
-
-function LoginPage() {
-  const auth = useAuth();
-  useEffect(() => {
-    if (auth.ready && !auth.authenticated) auth.login();
-  }, [auth]);
-  if (auth.ready && auth.authenticated) return <Navigate to="/" replace />;
-  return <main className="page-state">Redirecting to AXIORA sign-in...</main>;
 }
 
 function OrganizationSelectionPage() {
@@ -128,8 +159,21 @@ function Dashboard() {
   );
 }
 
-function UnauthorizedPage() {
-  return <main className="page-state"><h1>Unauthorized</h1><p>You cannot access this organization.</p></main>;
+function OrganizationRegistrationPage() {
+  return (
+    <main className="registration-status">
+      <a className="registration-status-brand" href="/">AXIORA</a>
+      <section>
+        <span className="registration-status-icon" aria-hidden="true">i</span>
+        <h1>Organization registration is not available yet</h1>
+        <p>
+          AXIORA's organization onboarding workflow is not implemented in this project.
+          Please do not submit organization details here.
+        </p>
+        <a className="button button-primary" href="/">Return home</a>
+      </section>
+    </main>
+  );
 }
 
 export default function App() {
@@ -137,10 +181,11 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<PublicHomepage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/organization-registration" element={<OrganizationRegistrationPage />} />
           <Route path="/organizations" element={<OrganizationSelectionPage />} />
-          <Route path="/unauthorized" element={<UnauthorizedPage />} />
-          <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

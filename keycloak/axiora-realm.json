@@ -2,6 +2,7 @@
   "realm": "axiora",
   "enabled": true,
   "displayName": "AXIORA",
+  "loginTheme": "axiora",
   "registrationAllowed": false,
   "resetPasswordAllowed": true,
   "verifyEmail": false,

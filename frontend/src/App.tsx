@@ -97,6 +97,7 @@ function LoginPage() {
   useEffect(() => {
     if (auth.ready && !auth.authenticated) auth.login();
   }, [auth]);
+  if (auth.ready && auth.authenticated) return <Navigate to="/" replace />;
   return <main className="page-state">Redirecting to AXIORA sign-in...</main>;
 }
 

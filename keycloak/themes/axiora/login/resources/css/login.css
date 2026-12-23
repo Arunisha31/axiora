@@ -1,0 +1,213 @@
+:root {
+  color-scheme: dark;
+  --axiora-accent: #7c3aed;
+  --axiora-accent-bright: #a78bfa;
+  --axiora-card: rgba(20, 22, 31, 0.94);
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(124, 58, 237, 0.28), transparent 34%),
+    radial-gradient(circle at 85% 78%, rgba(14, 165, 233, 0.16), transparent 30%),
+    #090a10 !important;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.login-pf,
+.login-pf body {
+  background: transparent !important;
+}
+
+#kc-header,
+#kc-locale,
+.pf-v5-c-login__header {
+  display: none !important;
+}
+
+.pf-v5-c-login {
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-v5-c-login__container {
+  width: min(440px, calc(100vw - 32px));
+  margin: auto;
+  padding: 28px 0;
+  grid-template-columns: 1fr;
+}
+
+.pf-v5-c-login__main {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 24px;
+  background: var(--axiora-card);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(18px);
+  overflow: hidden;
+}
+
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body {
+  background: transparent;
+}
+
+.pf-v5-c-login__main-header {
+  text-align: center;
+  padding: 38px 42px 10px;
+}
+
+.pf-v5-c-login__main-header::before {
+  content: "";
+  display: block;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 18px;
+  border-radius: 18px;
+  background: url("../img/axiora-logo.svg") center / contain no-repeat,
+    linear-gradient(135deg, var(--axiora-accent), #2563eb);
+  box-shadow: 0 14px 34px rgba(124, 58, 237, 0.38);
+}
+
+.pf-v5-c-title,
+.axiora-brand-name {
+  display: block;
+  color: #fff;
+  letter-spacing: 0.32em;
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 18px;
+  text-indent: 0.32em;
+}
+
+.pf-v5-c-login__main-header h1 {
+  color: #fff;
+  font-size: 32px;
+  line-height: 1.1;
+  margin: 0;
+}
+
+.axiora-subtitle {
+  color: #a8aabd;
+  margin: 12px 0 0;
+  font-size: 15px;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 20px 42px 38px;
+}
+
+.axiora-form {
+  display: grid;
+  gap: 18px;
+}
+
+.axiora-field {
+  display: grid;
+  gap: 8px;
+}
+
+.axiora-field label,
+.axiora-label-row label {
+  color: #d9dae5;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.axiora-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.axiora-field input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 48px;
+  border: 1px solid #343746;
+  border-radius: 12px;
+  background: #0d0f16;
+  color: #fff;
+  padding: 0 14px;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.axiora-field input:focus {
+  border-color: var(--axiora-accent-bright);
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.16);
+}
+
+a {
+  color: #c4b5fd;
+  text-decoration: none;
+}
+
+a:hover {
+  color: #ddd6fe;
+  text-decoration: underline;
+}
+
+.axiora-label-row a {
+  font-size: 12px;
+}
+
+.axiora-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b8bac7;
+  font-size: 13px;
+}
+
+.axiora-submit {
+  height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #8b5cf6, #5b21b6);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(91, 33, 182, 0.32);
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.axiora-submit:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.axiora-registration {
+  color: #989aa8;
+  text-align: center;
+  margin: 22px 0 0;
+  font-size: 13px;
+}
+
+.axiora-alert {
+  border-radius: 10px;
+  padding: 11px 13px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.axiora-alert-error {
+  background: rgba(239, 68, 68, 0.12);
+  color: #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.32);
+}
+
+@media (max-width: 520px) {
+  .pf-v5-c-login__container {
+    width: calc(100vw - 24px);
+  }
+
+  .pf-v5-c-login__main-header {
+    padding-inline: 24px;
+  }
+
+  .pf-v5-c-login__main-body {
+    padding-inline: 24px;
+  }
+}

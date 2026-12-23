@@ -10,7 +10,9 @@
                 <span class="axiora-quote-mark">"</span>
                 <p>PUTTING PEOPLE FIRST<br>IN EVERY<br>WORKSPACE MOMENT</p>
             </div>
-            <img class="axiora-doctor" src="${url.resourcesPath}/img/doctor.svg" alt="Doctor illustration">
+            <img class="axiora-healthcare-professional"
+                 src="${url.resourcesPath}/img/healthcare-professional.png"
+                 alt="Smiling healthcare professional">
         </div>
     <#elseif section = "form">
         <div class="axiora-login-heading">

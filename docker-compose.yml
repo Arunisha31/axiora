@@ -12,7 +12,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: ["/bin/sh", "/opt/keycloak/configure-keycloak.sh"]
+    command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-dev-only}
@@ -23,7 +23,6 @@ services:
     volumes:
       - ./keycloak/axiora-realm.json:/opt/keycloak/data/import/axiora-realm.json:ro
       - ./keycloak/themes:/opt/keycloak/themes:ro
-      - ./keycloak/configure-keycloak.sh:/opt/keycloak/configure-keycloak.sh:ro
 
   backend:
     build:

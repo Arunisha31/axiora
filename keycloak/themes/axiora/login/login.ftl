@@ -83,16 +83,16 @@
             </#if>
         </#if>
 
-        <#assign frontendBaseUrl = realm.attributes.frontendBaseUrl!''>
-        <#if frontendBaseUrl?length == 0>
-            <#assign frontendBaseUrl = client.baseUrl!''>
-        </#if>
-        <#if frontendBaseUrl?length gt 0>
-            <p class="axiora-registration">
-                Don't have an account?
+        <#assign frontendUrl = properties.frontendUrl!''>
+        <#assign validFrontendUrl = frontendUrl?matches("^https?://[^\\s]+$")>
+        <p class="axiora-registration">
+            Don't have an account?
+            <#if validFrontendUrl>
                 <a class="axiora-registration-link"
-                   href="${frontendBaseUrl?trim?remove_ending('/')}/organization-registration"><strong>Register Now</strong></a>
-            </p>
-        </#if>
+                   href="${frontendUrl?trim?remove_ending('/')}/organization-registration"><strong>Register Now</strong></a>
+            <#else>
+                <strong class="axiora-registration-error">Register Now unavailable: AXIORA_FRONTEND_URL is missing or invalid</strong>
+            </#if>
+        </p>
     </#if>
 </@layout.registrationLayout>

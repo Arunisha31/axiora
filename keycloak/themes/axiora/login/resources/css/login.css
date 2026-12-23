@@ -129,6 +129,7 @@ body, .login-pf, .login-pf body {
 .axiora-registration { text-align:center; color:#7c8189; font-size:13px; margin:18px 0 0; }
 .axiora-registration a { color:var(--axiora-primary); font-weight:600; text-decoration:none; }
 .axiora-registration a:hover { color:#0f766e; text-decoration:underline; }
+.axiora-registration-error { color:#b91c1c; font-size:12px; }
 .axiora-alert {
   margin-bottom:16px; padding:10px 12px; border:1px solid #fecaca;
   border-radius:10px; background:#fef2f2; color:#991b1b; font-size:12px;

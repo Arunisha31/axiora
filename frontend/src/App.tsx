@@ -20,6 +20,7 @@ type AuthContextValue = {
   login: () => void;
   logout: () => void;
   ensureSession: () => Promise<boolean>;
+  authError: string | null;
   organizations: Array<{ id: string; name: string }>;
   activeOrganizationId: string | null;
   selectOrganization: (id: string) => void;
@@ -31,6 +32,7 @@ let sessionInitialization: Promise<boolean> | null = null;
 function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [organizations, setOrganizations] = useState<Array<{ id: string; name: string }>>([]);
   const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(
     sessionStorage.getItem('axiora-active-organization'),
@@ -50,6 +52,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         setAuthenticated(false);
         setReady(true);
+        setAuthError('Unable to initialize authentication. Check the Keycloak URL and realm configuration.');
         return false;
       });
 
@@ -80,12 +83,23 @@ function AuthProvider({ children }: { children: ReactNode }) {
   }, [authenticated]);
 
   const login = useCallback(() => {
+    if (!window.isSecureContext) {
+      setAuthError('Secure sign-in requires HTTPS or localhost. Open this application through HTTPS or an SSH tunnel using localhost.');
+      return;
+    }
+
     void ensureSession().then((loggedIn) => {
       if (loggedIn) {
         window.location.assign('/dashboard');
         return;
       }
-      void keycloak.login({ redirectUri: `${window.location.origin}/dashboard` });
+      try {
+        void keycloak
+          .login({ redirectUri: `${window.location.origin}/dashboard` })
+          .catch(() => setAuthError('Unable to start Keycloak sign-in. Please try again or contact your administrator.'));
+      } catch {
+        setAuthError('Unable to start Keycloak sign-in. Please try again or contact your administrator.');
+      }
     });
   }, [ensureSession]);
 
@@ -103,13 +117,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
     login,
     logout,
     ensureSession,
+    authError,
     organizations,
     activeOrganizationId,
     selectOrganization: (id) => {
       sessionStorage.setItem('axiora-active-organization', id);
       setActiveOrganizationId(id);
     },
-  }), [ready, authenticated, login, logout, ensureSession, organizations, activeOrganizationId]);
+  }), [ready, authenticated, login, logout, ensureSession, authError, organizations, activeOrganizationId]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -121,11 +136,9 @@ const useAuth = () => {
 };
 
 function PublicHomepage() {
-  const auth = useAuth();
   const navigate = useNavigate();
   const handleLogin = () => {
-    if (auth.authenticated) navigate('/dashboard');
-    else auth.login();
+    navigate('/login');
   };
 
   return (
@@ -151,10 +164,31 @@ function PublicHomepage() {
 
 function LoginPage() {
   const auth = useAuth();
+  const navigate = useNavigate();
   useEffect(() => {
+    if (!window.isSecureContext) return;
     if (auth.ready && !auth.authenticated) auth.login();
   }, [auth.ready, auth.authenticated, auth.login]);
+
+  if (!window.isSecureContext) {
+    return (
+      <main className="auth-card">
+        <h1>Secure sign-in required</h1>
+        <p>Open AXIORA through HTTPS or localhost to use Keycloak sign-in with PKCE.</p>
+        <button type="button" onClick={() => navigate('/')}>Return home</button>
+      </main>
+    );
+  }
   if (auth.ready && auth.authenticated) return <Navigate to="/dashboard" replace />;
+  if (auth.authError) {
+    return (
+      <main className="auth-card">
+        <h1>Sign-in unavailable</h1>
+        <p>{auth.authError}</p>
+        <button type="button" onClick={() => navigate('/')}>Return home</button>
+      </main>
+    );
+  }
   return <main className="page-state">Redirecting to AXIORA sign-in...</main>;
 }
 

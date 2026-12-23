@@ -92,3 +92,7 @@ Use HTTPS or localhost tunneling for sign-in.
 - Frontend tokens are held by Keycloak and not persisted by AXIORA.
 - Tenant APIs require `x-organization-id` and verify membership for the authenticated subject.
 - The frontend uses Authorization Code Flow with PKCE.
+- The public homepage does not initialize Keycloak. The Sign in action routes to `/login`,
+  which initializes Keycloak and starts Authorization Code Flow with PKCE.
+- Remote plain-HTTP public-IP sign-in is not a secure context. Use HTTPS or
+  `http://localhost` through an SSH tunnel for authentication.

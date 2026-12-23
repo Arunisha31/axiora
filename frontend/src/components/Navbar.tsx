@@ -30,7 +30,7 @@ export default function Navbar({ onLogin }: NavbarProps) {
           <a href="#features" onClick={close}>Features</a>
           <a href="#about" onClick={close}>About</a>
           <a href="#contact" onClick={close}>Contact</a>
-          <button className="nav-login" type="button" onClick={onLogin}>Login</button>
+          <button className="nav-login" type="button" onClick={onLogin}>Sign in</button>
         </div>
       </nav>
     </header>

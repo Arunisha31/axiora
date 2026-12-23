@@ -1,10 +1,21 @@
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=false displayRequiredFields=false; section>
     <#if section = "header">
-        <span class="axiora-brand-name">AXIORA</span>
-        <h1>Welcome back</h1>
-        <p class="axiora-subtitle">Sign in to continue to your workspace.</p>
+        <div class="axiora-story">
+            <div class="axiora-story-mark">
+                <img src="${url.resourcesPath}/img/axiora-logo.svg" alt="AXIORA">
+                <span>AXIORA</span>
+            </div>
+            <div class="axiora-story-copy">
+                <span class="axiora-quote-mark">"</span>
+                <p>PUTTING PEOPLE FIRST<br>IN EVERY<br>WORKSPACE MOMENT</p>
+            </div>
+        </div>
     <#elseif section = "form">
+        <div class="axiora-login-heading">
+            <h1>Welcome Back!</h1>
+            <p>Enter your email and password.</p>
+        </div>
         <#if message?has_content && message.type != "success">
             <div class="axiora-alert axiora-alert-${message.type}">
                 ${kcSanitize(message.summary)?no_esc}
@@ -13,35 +24,35 @@
 
         <form id="kc-form-login" class="axiora-form" action="${url.loginAction}" method="post">
             <div class="axiora-field">
-                <label for="username">Username or email</label>
                 <input id="username" name="username" value="${(login.username!'')}" type="text"
-                       autocomplete="username" autofocus>
+                       autocomplete="username" placeholder="Enter Email Id" autofocus>
             </div>
 
             <div class="axiora-field">
-                <div class="axiora-label-row">
-                    <label for="password">Password</label>
-                    <#if realm.resetPasswordAllowed>
-                        <a href="${url.loginResetCredentialsUrl}">Forgot password?</a>
-                    </#if>
-                </div>
-                <input id="password" name="password" type="password" autocomplete="current-password">
+                <input id="password" name="password" type="password"
+                       autocomplete="current-password" placeholder="Enter Password">
+            </div>
+
+            <div class="axiora-options">
+                <#if realm.resetPasswordAllowed>
+                    <a href="${url.loginResetCredentialsUrl}">Forgot Password?</a>
+                </#if>
             </div>
 
             <#if realm.rememberMe && !usernameHidden??>
                 <label class="axiora-remember">
                     <input id="rememberMe" name="rememberMe" type="checkbox"
                            <#if login.rememberMe??>checked</#if>>
-                    <span>Remember me</span>
+                    <span>Remember Me</span>
                 </label>
             </#if>
 
-            <input class="axiora-submit" type="submit" value="Sign in">
+            <input class="axiora-submit" type="submit" value="Login">
         </form>
 
         <#if realm.registrationAllowed>
             <p class="axiora-registration">
-                New to AXIORA? <a href="${url.registrationUrl}">Create an account</a>
+                Don't have an account? <a href="${url.registrationUrl}">Register Now</a>
             </p>
         </#if>
     </#if>

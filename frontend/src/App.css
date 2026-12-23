@@ -253,3 +253,206 @@ footer .brand { color:#fff; }
   .footer-main nav { gap:16px; }
   .registration-status section { padding:36px 24px; }
 }
+
+/* AXIORA public homepage - reference-aligned layout */
+.public-site {
+  background: #fff;
+}
+.public-site .site-header {
+  height: 72px;
+  border-bottom: 1px solid #f1f5f4;
+  background: #fff;
+}
+.public-site .navbar {
+  width: min(1200px, calc(100% - 48px));
+}
+.public-site .brand {
+  color: #151515;
+  font-size: 17px;
+}
+.public-site .brand-mark span {
+  background: #42bc96;
+}
+.public-site .nav-links {
+  gap: 28px;
+}
+.public-site .nav-links a {
+  color: #626b70;
+  font-size: 13px;
+  font-weight: 600;
+}
+.public-site .nav-links a:hover {
+  color: #32a982;
+}
+.public-site .nav-login {
+  min-width: 78px;
+  border-radius: 7px;
+  background: #42bc96;
+  padding: 9px 16px;
+  font-size: 13px;
+  box-shadow: none;
+}
+.public-site .nav-login:hover {
+  background: #32a982;
+}
+
+.public-site .hero {
+  width: min(1200px, calc(100% - 48px));
+  min-height: 515px;
+  grid-template-columns: 52% 48%;
+  gap: 24px;
+  padding: 48px 0 52px;
+  align-items: center;
+}
+.public-site .hero-copy {
+  max-width: 600px;
+}
+.public-site .hero-badge {
+  margin-bottom: 18px;
+  border-radius: 999px;
+  background: #e0f4ed;
+  color: #287d68;
+  font-size: 11px;
+  padding: 7px 12px;
+}
+.public-site .hero h1 {
+  color: #151515;
+  font-family: "DM Serif Display", Georgia, "Times New Roman", serif;
+  font-size: clamp(44px, 4vw, 48px);
+  line-height: 1.14;
+  letter-spacing: -.035em;
+  font-weight: 700;
+}
+.public-site .hero h1 span {
+  color: #151515;
+}
+.public-site .hero-copy > p {
+  max-width: 570px;
+  margin: 19px 0 24px;
+  color: #626b70;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.public-site .hero-actions {
+  gap: 11px;
+}
+.public-site .hero-actions .button {
+  min-height: 43px;
+  border-radius: 7px;
+  padding: 0 17px;
+  font-size: 13px;
+  box-shadow: none;
+}
+.public-site .button-primary {
+  background: #42bc96;
+  border-color: #42bc96;
+}
+.public-site .button-primary:hover {
+  background: #32a982;
+  border-color: #32a982;
+}
+.public-site .button-secondary {
+  color: #42bc96;
+  border-color: #42bc96;
+  background: #fff;
+}
+
+.public-site .hero-visual {
+  min-height: 410px;
+  isolation: isolate;
+}
+.public-site .hero-visual::before {
+  z-index: -2;
+  width: 88%;
+  height: 84%;
+  right: 1%;
+  bottom: 2%;
+  border-radius: 30px;
+  background: #42bc96;
+  box-shadow: 0 24px 55px rgba(66,188,150,.22);
+}
+.public-site .hero-visual::after {
+  z-index: -3;
+  width: 320px;
+  height: 220px;
+  right: -32px;
+  top: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(96,194,197,.23), rgba(224,244,237,.08) 62%, transparent 70%);
+  filter: blur(8px);
+}
+.public-site .hero-image-shell {
+  z-index: 2;
+  width: 94%;
+  height: 94%;
+  right: -1%;
+  bottom: 0;
+  overflow: hidden;
+  border-radius: 30px 30px 24px 24px;
+}
+.public-site .hero-image-shell img {
+  object-fit: cover;
+  object-position: center 35%;
+}
+
+.public-site .highlights {
+  background: #edf9fa;
+  border: 0;
+  padding: 34px 24px 38px;
+}
+.public-site .highlights h2 {
+  margin-bottom: 24px;
+  color: #151515;
+  font-family: "DM Serif Display", Georgia, "Times New Roman", serif;
+  font-size: 25px;
+}
+.public-site .highlight-grid {
+  max-width: 1080px;
+  gap: 18px;
+}
+.public-site .highlight-item {
+  min-height: 54px;
+  color: #626b70;
+  font-size: 12px;
+}
+.public-site .highlight-item svg {
+  width: 30px;
+  height: 30px;
+  stroke: #42bc96;
+}
+
+@media (max-width:900px) {
+  .public-site .hero {
+    grid-template-columns: 50% 50%;
+    min-height: 490px;
+  }
+  .public-site .hero h1 {
+    font-size: 42px;
+  }
+  .public-site .hero-visual {
+    min-height: 380px;
+  }
+}
+@media (max-width:720px) {
+  .public-site .navbar {
+    width: calc(100% - 32px);
+  }
+  .public-site .hero {
+    width: calc(100% - 32px);
+    grid-template-columns: 1fr;
+    padding: 38px 0 44px;
+  }
+  .public-site .hero h1 {
+    font-size: 39px;
+  }
+  .public-site .hero-visual {
+    min-height: 330px;
+  }
+  .public-site .hero-image-shell {
+    width: 100%;
+  }
+  .public-site .highlight-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

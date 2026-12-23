@@ -1,4 +1,4 @@
-import healthcareProfessional from '../assets/healthcare-professional.webp';
+import doctorNurseTeam from '../assets/doctor-nurse-team.webp';
 
 export default function Hero() {
   return (
@@ -15,9 +15,9 @@ export default function Hero() {
           <a className="button button-secondary" href="#features">Explore Features</a>
         </div>
       </div>
-      <div className="hero-visual" aria-label="Healthcare professional using AXIORA">
+      <div className="hero-visual" aria-label="Doctor and nurse collaborating with AXIORA">
         <div className="hero-image-shell">
-          <img src={healthcareProfessional} alt="Healthcare professional with clipboard" />
+          <img src={doctorNurseTeam} alt="Doctor and nurse collaborating using a laptop" />
         </div>
       </div>
     </section>

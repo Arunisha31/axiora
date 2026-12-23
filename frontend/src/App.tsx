@@ -6,6 +6,7 @@ import Hero from './components/Hero';
 import Highlights from './components/Highlights';
 import Features from './components/Features';
 import Footer from './components/Footer';
+import AuthLoading from './components/AuthLoading';
 import './App.css';
 
 const keycloak = new Keycloak({
@@ -215,7 +216,7 @@ function LoginPage() {
       </main>
     );
   }
-  return <main className="page-state">Redirecting to AXIORA sign-in...</main>;
+  return <AuthLoading />;
 }
 
 function ProtectedRoute({ children }: { children: ReactNode }) {

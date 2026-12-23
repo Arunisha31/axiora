@@ -39,12 +39,51 @@ AXIORA is a modular ERP foundation for React, NestJS, PostgreSQL, Prisma, and Ke
 
 Development URLs:
 
-- Frontend: http://localhost:5173
+- Frontend homepage: http://localhost:5173 (or `http://<EC2-PUBLIC-IP>:5173` when port 5173 is exposed in the EC2 security group)
+- Docker Compose frontend mapping: host port `5173` → container port `80`
 - Backend: http://localhost:3000/api
 - Keycloak: http://localhost:8080
 - Realm: `axiora`
 
 The Keycloak realm and bootstrap users are development-only. Configure production identities, secrets, HTTPS, themes, and policies separately.
+
+## Docker Compose deployment on EC2
+
+From the repository directory on Ubuntu EC2:
+
+```bash
+cd ~/axiora
+git pull
+sudo docker compose up -d --build
+sudo docker compose ps
+```
+
+The frontend is published on host port `5173`. Open `http://<EC2-PUBLIC-IP>:5173`.
+Opening the public-IP homepage over plain HTTP is supported. Browser Web Crypto/PKCE
+authentication is not reliable for a remote HTTP IP. For authentication, use:
+
+- HTTPS with a DNS hostname and valid certificate, or
+- `http://localhost:5173`/`http://localhost:8080` through an SSH tunnel.
+
+For a direct public-IP deployment, set build-time frontend URLs in the EC2 root `.env`
+and add matching Keycloak client redirect URIs:
+
+```dotenv
+VITE_API_URL=http://<EC2-PUBLIC-IP>:3000/api
+VITE_KEYCLOAK_URL=http://<EC2-PUBLIC-IP>:8080
+VITE_KEYCLOAK_REALM=axiora
+VITE_KEYCLOAK_CLIENT_ID=axiora-frontend
+```
+
+Then rebuild:
+
+```bash
+sudo docker compose build --no-cache frontend
+sudo docker compose up -d frontend
+```
+
+Plain HTTP authentication from a remote EC2 IP is not a secure-context PKCE deployment.
+Use HTTPS or localhost tunneling for sign-in.
 
 ## Authentication notes
 

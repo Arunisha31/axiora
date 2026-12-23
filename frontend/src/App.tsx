@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Keycloak from 'keycloak-js';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
@@ -19,12 +19,14 @@ type AuthContextValue = {
   authenticated: boolean;
   login: () => void;
   logout: () => void;
+  ensureSession: () => Promise<boolean>;
   organizations: Array<{ id: string; name: string }>;
   activeOrganizationId: string | null;
   selectOrganization: (id: string) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+let sessionInitialization: Promise<boolean> | null = null;
 
 function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -34,16 +36,30 @@ function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.getItem('axiora-active-organization'),
   );
 
-  useEffect(() => {
-    void keycloak
-      .init({ onLoad: 'check-sso', pkceMethod: 'S256' })
+  const ensureSession = useCallback((): Promise<boolean> => {
+    if (sessionInitialization) return sessionInitialization;
+
+    sessionInitialization = keycloak
+      .init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false })
       .then((loggedIn) => {
         setAuthenticated(loggedIn);
         setReady(true);
         if (loggedIn) void keycloak.loadUserProfile().catch(() => undefined);
+        return loggedIn;
       })
-      .catch(() => setReady(true));
+      .catch(() => {
+        setAuthenticated(false);
+        setReady(true);
+        return false;
+      });
+
+    return sessionInitialization;
   }, []);
+
+  useEffect(() => {
+    const publicPaths = ['/', '/organization-registration'];
+    if (!publicPaths.includes(window.location.pathname)) void ensureSession();
+  }, [ensureSession]);
 
   useEffect(() => {
     if (!authenticated) return;
@@ -63,18 +79,37 @@ function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => setOrganizations([]));
   }, [authenticated]);
 
+  const login = useCallback(() => {
+    void ensureSession().then((loggedIn) => {
+      if (loggedIn) {
+        window.location.assign('/dashboard');
+        return;
+      }
+      void keycloak.login({ redirectUri: `${window.location.origin}/dashboard` });
+    });
+  }, [ensureSession]);
+
+  const logout = useCallback(() => {
+    if (!keycloak.didInitialize) {
+      window.location.assign('/');
+      return;
+    }
+    void keycloak.logout({ redirectUri: `${window.location.origin}/` });
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => ({
     ready,
     authenticated,
-    login: () => void keycloak.login(),
-    logout: () => void keycloak.logout({ redirectUri: window.location.origin }),
+    login,
+    logout,
+    ensureSession,
     organizations,
     activeOrganizationId,
     selectOrganization: (id) => {
       sessionStorage.setItem('axiora-active-organization', id);
       setActiveOrganizationId(id);
     },
-  }), [ready, authenticated, organizations, activeOrganizationId]);
+  }), [ready, authenticated, login, logout, ensureSession, organizations, activeOrganizationId]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -126,6 +161,9 @@ function LoginPage() {
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const location = useLocation();
+  useEffect(() => {
+    void auth.ensureSession();
+  }, [auth.ensureSession]);
   if (!auth.ready) return <main className="page-state">Loading session...</main>;
   if (!auth.authenticated) return <Navigate to="/login" replace state={{ from: location }} />;
   if (!auth.activeOrganizationId) return <Navigate to="/organizations" replace />;

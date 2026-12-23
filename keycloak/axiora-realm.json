@@ -3,7 +3,7 @@
   "enabled": true,
   "displayName": "AXIORA",
   "loginTheme": "axiora",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
   "resetPasswordAllowed": true,
   "verifyEmail": false,
   "bruteForceProtected": true,

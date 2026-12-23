@@ -1,145 +1,61 @@
 :root {
   color-scheme: light;
-  --axiora-teal: #45cad2;
-  --axiora-teal-dark: #2bb7c2;
-  --axiora-ink: #202329;
+  --axiora-primary: #0d9488;
+  --axiora-light: #2dd4bf;
+  --axiora-dark: #134e4a;
+  --axiora-page: #f0fdfa;
+  --axiora-text: #0f172a;
+  --axiora-muted: #64748b;
+  --axiora-border: #cbd5e1;
 }
 
-html,
-body {
-  min-height: 100%;
-  margin: 0;
-}
+html, body { min-height: 100%; margin: 0; }
 
-body,
-.login-pf,
-.login-pf body {
+body, .login-pf, .login-pf body {
   background:
-    radial-gradient(circle at 15% 12%, rgba(69, 202, 210, 0.72), transparent 31%),
-    radial-gradient(circle at 88% 84%, rgba(52, 183, 193, 0.55), transparent 35%),
-    #42c3ca !important;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    radial-gradient(circle at 12% 15%, rgba(45, 212, 191, .22), transparent 28%),
+    radial-gradient(circle at 88% 88%, rgba(19, 78, 74, .12), transparent 30%),
+    var(--axiora-page) !important;
+  font-family: Inter, Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--axiora-text);
 }
 
-#kc-header,
-#kc-locale,
-.pf-v5-c-login__header {
-  display: none !important;
-}
+#kc-header, #kc-locale, .pf-v5-c-login__header { display: none !important; }
 
 .pf-v5-c-login {
   min-height: 100vh;
   align-items: center;
   justify-content: center;
   padding: 32px;
+  box-sizing: border-box;
 }
 
 .pf-v5-c-login__container {
-  width: min(980px, calc(100vw - 64px));
+  width: min(1080px, calc(100vw - 64px));
   margin: auto;
-  grid-template-columns: 1fr;
   display: block;
 }
 
 .pf-v5-c-login__main {
   display: grid;
-  grid-template-columns: 46% 54%;
-  width: 100%;
-  min-height: 520px;
-  border: 0;
-  border-radius: 18px;
+  grid-template-columns: 48% 52%;
+  min-height: 640px;
+  border: 1px solid rgba(19, 78, 74, .08);
+  border-radius: 24px;
   background: #fff;
-  box-shadow: 0 28px 70px rgba(20, 91, 97, 0.28);
+  box-shadow: 0 32px 80px rgba(15, 23, 42, .16), 0 8px 24px rgba(19, 78, 74, .08);
   overflow: hidden;
 }
 
 .pf-v5-c-login__main-header {
   grid-column: 1;
   grid-row: 1;
-  min-height: 520px;
+  min-height: 640px;
   margin: 0;
   padding: 0;
-  background:
-    linear-gradient(rgba(55, 190, 198, 0.84), rgba(55, 190, 198, 0.84)),
-    radial-gradient(circle at 30% 25%, #fff 0 5%, transparent 5.5%),
-    #45cad2;
-  color: #fff;
+  background: linear-gradient(145deg, #2dd4bf 0%, #0d9488 58%, #134e4a 100%);
+  position: relative;
   overflow: hidden;
-  position: relative;
-}
-
-.pf-v5-c-login__main-header::after {
-  content: "";
-  position: absolute;
-  width: 330px;
-  height: 330px;
-  right: -190px;
-  bottom: -170px;
-  border: 70px solid rgba(255, 255, 255, 0.12);
-  border-radius: 50%;
-}
-
-.axiora-story {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  box-sizing: border-box;
-  padding: 34px 38px 42px;
-}
-
-.axiora-healthcare-professional {
-  position: absolute;
-  right: -22px;
-  bottom: -10px;
-  width: 112%;
-  max-height: 76%;
-  object-fit: contain;
-  object-position: right bottom;
-  z-index: 0;
-  pointer-events: none;
-  filter: drop-shadow(0 18px 22px rgba(18, 104, 111, 0.18));
-}
-
-.axiora-story-mark {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #fff;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  font-size: 13px;
-}
-
-.axiora-story-mark img {
-  width: 38px;
-  height: 38px;
-  filter: brightness(0) invert(1);
-}
-
-.axiora-story-copy {
-  margin-left: 18px;
-  color: #fff;
-  font-family: Impact, "Arial Narrow", sans-serif;
-  letter-spacing: 0.02em;
-  position: relative;
-  z-index: 2;
-}
-
-.axiora-quote-mark {
-  display: block;
-  height: 34px;
-  font-family: Georgia, serif;
-  font-size: 74px;
-  line-height: 0.8;
-}
-
-.axiora-story-copy p {
-  margin: 10px 0 0;
-  font-size: 31px;
-  line-height: 1.08;
 }
 
 .pf-v5-c-login__main-body {
@@ -149,143 +65,149 @@ body,
   flex-direction: column;
   justify-content: center;
   background: #fff;
-  padding: 54px 58px;
+  padding: 56px 64px;
   box-sizing: border-box;
 }
 
-.axiora-login-heading {
-  text-align: center;
-  margin-bottom: 30px;
+.axiora-branding { position: relative; height: 100%; min-height: 640px; color: #fff; }
+.axiora-brand {
+  position: absolute; z-index: 4; top: 38px; left: 42px;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 15px; font-weight: 800; letter-spacing: .18em;
+}
+.axiora-brand img { width: 38px; height: 38px; filter: brightness(0) invert(1); }
+.axiora-tagline {
+  position: absolute; z-index: 3; top: 118px; left: 42px; right: 30px;
+  font-family: Inter, Manrope, sans-serif;
+}
+.axiora-tagline p {
+  margin: 0; color: #fff; font-size: clamp(25px, 2.4vw, 34px);
+  line-height: 1.12; font-weight: 750; letter-spacing: -.025em;
+}
+.axiora-tagline p + p { color: rgba(255,255,255,.9); }
+
+.axiora-healthcare-professional {
+  position: absolute; z-index: 2; right: -5%; bottom: 0;
+  width: 92%; height: 68%; object-fit: contain; object-position: right bottom;
+  pointer-events: none;
 }
 
+.axiora-decoration {
+  position: absolute; border: 1px solid rgba(255,255,255,.18); border-radius: 50%;
+}
+.axiora-decoration-one { width: 180px; height: 180px; right: -90px; top: 72px; }
+.axiora-decoration-two { width: 110px; height: 110px; left: -56px; bottom: 105px; }
+
+.axiora-mobile-brand { display: none; }
+.axiora-login-heading { margin-bottom: 30px; }
 .axiora-login-heading h1 {
-  color: var(--axiora-ink);
-  font-size: 27px;
-  line-height: 1.2;
-  margin: 0 0 8px;
+  margin: 0 0 8px; color: var(--axiora-text); font-size: 32px;
+  line-height: 1.15; font-weight: 750; letter-spacing: -.03em;
+}
+.axiora-login-heading p { margin: 0; color: var(--axiora-muted); font-size: 15px; }
+
+.axiora-form { display: grid; gap: 20px; }
+.axiora-field { display: grid; gap: 8px; }
+.axiora-field > label { color: var(--axiora-text); font-size: 13px; font-weight: 700; }
+.axiora-input-wrap { position: relative; }
+.axiora-input-wrap > svg {
+  position: absolute; left: 15px; top: 50%; width: 19px; height: 19px;
+  transform: translateY(-50%); fill: none; stroke: #94a3b8; stroke-width: 1.7;
+  pointer-events: none;
+}
+.axiora-input-wrap input {
+  width: 100%; height: 50px; box-sizing: border-box;
+  border: 1px solid var(--axiora-border); border-radius: 12px;
+  background: #fff; color: var(--axiora-text);
+  padding: 0 48px 0 44px; outline: none; font-size: 15px;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.axiora-input-wrap input:focus {
+  border-color: var(--axiora-primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, .14);
+}
+.axiora-input-wrap input:-webkit-autofill,
+.axiora-input-wrap input:-webkit-autofill:hover,
+.axiora-input-wrap input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--axiora-text);
+  box-shadow: 0 0 0 1000px #fff inset;
+  caret-color: var(--axiora-text);
 }
 
-.axiora-login-heading p {
-  color: #888c93;
-  font-size: 13px;
-  margin: 0;
+.axiora-password-toggle {
+  position: absolute; right: 8px; top: 50%; width: 38px; height: 38px;
+  transform: translateY(-50%); border: 0; border-radius: 8px;
+  background: transparent; color: #64748b; cursor: pointer;
+  display: grid; place-items: center;
 }
-
-.axiora-form {
-  display: grid;
-  gap: 18px;
+.axiora-password-toggle svg {
+  width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7;
 }
-
-.axiora-field input {
-  width: 100%;
-  height: 50px;
-  box-sizing: border-box;
-  border: 1px solid #e7e8ea;
-  border-radius: 10px;
-  background: #fff;
-  color: #222;
-  padding: 0 16px;
-  outline: none;
-  box-shadow: 0 2px 8px rgba(25, 33, 38, 0.04);
-  font-size: 13px;
-}
-
-.axiora-field input:focus {
-  border-color: var(--axiora-teal);
-  box-shadow: 0 0 0 3px rgba(69, 202, 210, 0.16);
-}
+.axiora-password-toggle .eye-closed { display: none; }
+.axiora-password-toggle.is-visible .eye-open { display: none; }
+.axiora-password-toggle.is-visible .eye-closed { display: block; }
 
 .axiora-options {
-  text-align: right;
-  margin-top: -8px;
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 22px; margin-top: -4px;
 }
-
-.axiora-options a,
-.axiora-registration a {
-  color: #4aaeb5;
-  font-size: 12px;
-  text-decoration: none;
+.axiora-options a {
+  margin-left: auto; color: #0f766e; font-size: 13px; font-weight: 700; text-decoration: none;
 }
+.axiora-options a:hover { text-decoration: underline; }
+.axiora-remember { display: flex; align-items: center; gap: 7px; color: var(--axiora-muted); font-size: 13px; }
 
 .axiora-submit {
-  width: 100%;
-  height: 48px;
-  border: 0;
-  border-radius: 24px;
-  background: var(--axiora-teal);
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 8px 18px rgba(69, 202, 210, 0.24);
+  height: 50px; border: 0; border-radius: 12px;
+  background: var(--axiora-primary); color: #fff;
+  font-size: 15px; font-weight: 750; cursor: pointer;
+  box-shadow: 0 10px 22px rgba(13, 148, 136, .22);
+  transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
 }
-
-.axiora-submit:hover {
-  background: var(--axiora-teal-dark);
+.axiora-submit:hover:not(:disabled) {
+  background: #0f766e; transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(13, 148, 136, .28);
 }
+.axiora-submit:disabled { cursor: wait; opacity: .72; }
+.axiora-submit-loading { display: none; width: 18px; height: 18px; margin: auto; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: axiora-spin .7s linear infinite; }
+.axiora-submit.is-loading .axiora-submit-label { display: none; }
+.axiora-submit.is-loading .axiora-submit-loading { display: block; }
+@keyframes axiora-spin { to { transform: rotate(360deg); } }
 
-.axiora-remember {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #777;
-  font-size: 12px;
-}
-
-.axiora-registration {
-  color: #777;
-  text-align: center;
-  margin: 22px 0 0;
-  font-size: 12px;
-}
-
+.axiora-registration { margin: 22px 0 0; text-align: center; color: var(--axiora-muted); font-size: 13px; }
+.axiora-registration a { color: #0f766e; font-weight: 700; text-decoration: none; }
 .axiora-alert {
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-bottom: 16px;
-  font-size: 12px;
+  margin-bottom: 18px; padding: 11px 13px; border-radius: 10px;
+  background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; font-size: 13px;
 }
 
-.axiora-alert-error {
-  background: #fff1f1;
-  color: #a12828;
-  border: 1px solid #ffd1d1;
+@media (max-width: 900px) {
+  .pf-v5-c-login__container { width: min(860px, calc(100vw - 40px)); }
+  .pf-v5-c-login__main { grid-template-columns: 46% 54%; min-height: 600px; }
+  .pf-v5-c-login__main-header, .axiora-branding { min-height: 600px; }
+  .pf-v5-c-login__main-body { padding: 48px 42px; }
+  .axiora-brand { left: 30px; }
+  .axiora-tagline { left: 30px; top: 112px; }
+  .axiora-healthcare-professional { width: 104%; height: 62%; }
 }
 
-@media (max-width: 760px) {
-  .pf-v5-c-login {
-    padding: 20px;
-  }
-
-  .pf-v5-c-login__container {
-    width: calc(100vw - 40px);
-  }
-
+@media (max-width: 720px) {
+  .pf-v5-c-login { padding: 20px 16px; align-items: flex-start; }
+  .pf-v5-c-login__container { width: 100%; max-width: 480px; }
   .pf-v5-c-login__main {
-    grid-template-columns: 1fr;
+    display: block; min-height: 0; border-radius: 20px;
   }
+  .pf-v5-c-login__main-header { display: none; }
+  .pf-v5-c-login__main-body { padding: 38px 28px 32px; }
+  .axiora-mobile-brand {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    margin-bottom: 30px; color: var(--axiora-dark); font-size: 14px;
+    font-weight: 800; letter-spacing: .18em;
+  }
+  .axiora-mobile-brand img { width: 34px; height: 34px; }
+}
 
-  .pf-v5-c-login__main-header {
-    grid-column: 1;
-    min-height: 210px;
-  }
-
-  .axiora-story {
-    padding: 24px 28px;
-  }
-
-  .axiora-story-copy p {
-    font-size: 24px;
-  }
-
-  .axiora-healthcare-professional {
-    right: -18px;
-    width: 65%;
-    max-height: 86%;
-  }
-
-  .pf-v5-c-login__main-body {
-    grid-column: 1;
-    grid-row: 2;
-    padding: 38px 28px;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .axiora-submit, .axiora-input-wrap input { transition: none; }
+  .axiora-submit-loading { animation-duration: 1.2s; }
 }

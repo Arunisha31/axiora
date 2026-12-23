@@ -109,16 +109,24 @@ body, .login-pf, .login-pf body {
 .axiora-submit:hover { background:#148f95; transform:translateY(-1px); }
 .axiora-submit:disabled { opacity:.65; cursor:wait; }
 
-.axiora-divider { display:flex; align-items:center; gap:12px; margin:18px 0 14px; color:#9ca3af; font-size:11px; }
-.axiora-divider::before, .axiora-divider::after { content:""; height:1px; flex:1; background:#e5e7eb; }
-.axiora-social { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.axiora-divider {
+  display:flex; align-items:center; gap:12px;
+  width:100%; margin:22px 0;
+  color:#9ca3af; font-size:12px; font-weight:500;
+  line-height:1;
+}
+.axiora-divider::before, .axiora-divider::after {
+  content:""; height:1px; flex:1; background:#e5e7eb;
+}
+.axiora-divider span { text-transform:uppercase; }
+.axiora-social { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:22px; }
 .axiora-social a {
   height:42px; border:1px solid #e5e7eb; border-radius:10px; background:#fff;
   display:flex; align-items:center; justify-content:center; gap:8px;
   color:#374151; font-size:12px; text-decoration:none;
 }
 .axiora-social-icon { width:18px; height:18px; display:grid; place-items:center; border-radius:50%; background:#f3f4f6; font-weight:800; }
-.axiora-registration { text-align:center; color:#7c8189; font-size:12px; margin:18px 0 0; }
+.axiora-registration { text-align:center; color:#7c8189; font-size:12px; margin:0; }
 .axiora-registration a { color:var(--axiora-primary); text-decoration:none; }
 .axiora-registration a:hover { color:#0f766e; text-decoration:underline; }
 .axiora-alert {

@@ -62,6 +62,8 @@
             <input class="axiora-submit" type="submit" value="Login">
         </form>
 
+        <div class="axiora-divider" aria-hidden="true"><span>OR</span></div>
+
         <#if social.providers?? && social.providers?size gt 0>
             <#assign configuredProviders = []>
             <#list social.providers as p>
@@ -70,7 +72,6 @@
                 </#if>
             </#list>
             <#if configuredProviders?size gt 0>
-                <div class="axiora-divider"><span>OR</span></div>
                 <div class="axiora-social">
                     <#list configuredProviders as p>
                         <a class="axiora-social-${p.alias}" href="${p.loginUrl}">

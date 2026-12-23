@@ -16,6 +16,8 @@
     {
       "clientId": "axiora-frontend",
       "name": "AXIORA Frontend",
+      "rootUrl": "http://localhost:5173",
+      "baseUrl": "http://localhost:5173",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",

@@ -83,8 +83,8 @@
             </#if>
         </#if>
 
-        <#if realm.registrationAllowed>
-            <p class="axiora-registration">Don't have an account? <a href="${url.registrationUrl}"><strong>Register Now</strong></a></p>
+        <#if realm.registrationAllowed && client.baseUrl?? && client.baseUrl?length gt 0>
+            <p class="axiora-registration">Don't have an account? <a href="${client.baseUrl}/organization-registration"><strong>Register Now</strong></a></p>
         </#if>
     </#if>
 </@layout.registrationLayout>

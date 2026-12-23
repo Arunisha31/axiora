@@ -96,3 +96,7 @@ Use HTTPS or localhost tunneling for sign-in.
   which initializes Keycloak and starts Authorization Code Flow with PKCE.
 - Remote plain-HTTP public-IP sign-in is not a secure context. Use HTTPS or
   `http://localhost` through an SSH tunnel for authentication.
+- AXIORA organization onboarding is not implemented in the current frontend/backend.
+  The public homepage registration action therefore reports this limitation rather than
+  submitting a dummy organization registration. Keycloak "Register Now" is account
+  registration, not organization onboarding, until an onboarding workflow is connected.

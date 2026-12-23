@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Keycloak from 'keycloak-js';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
@@ -17,7 +17,7 @@ const keycloak = new Keycloak({
 type AuthContextValue = {
   ready: boolean;
   authenticated: boolean;
-  login: () => void;
+  login: () => Promise<void>;
   logout: () => void;
   ensureSession: () => Promise<boolean>;
   authError: string | null;
@@ -28,6 +28,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 let sessionInitialization: Promise<boolean> | null = null;
+let sessionInitializationFailed = false;
 
 function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -38,23 +39,37 @@ function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.getItem('axiora-active-organization'),
   );
 
-  const ensureSession = useCallback((): Promise<boolean> => {
+  const ensureSession = useCallback(async (): Promise<boolean> => {
     if (sessionInitialization) return sessionInitialization;
 
-    sessionInitialization = keycloak
-      .init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false })
-      .then((loggedIn) => {
+    sessionInitialization = (async () => {
+      try {
+        const loggedIn = await keycloak.init({
+          onLoad: 'check-sso',
+          pkceMethod: 'S256',
+          checkLoginIframe: false,
+        });
         setAuthenticated(loggedIn);
         setReady(true);
-        if (loggedIn) void keycloak.loadUserProfile().catch(() => undefined);
+        setAuthError(null);
+        sessionInitializationFailed = false;
+        if (loggedIn) {
+          try {
+            await keycloak.loadUserProfile();
+          } catch {
+            // Authentication can remain valid if profile loading fails.
+          }
+        }
         return loggedIn;
-      })
-      .catch(() => {
+      } catch {
+        sessionInitialization = null;
+        sessionInitializationFailed = true;
         setAuthenticated(false);
         setReady(true);
         setAuthError('Unable to initialize authentication. Check the Keycloak URL and realm configuration.');
         return false;
-      });
+      }
+    })();
 
     return sessionInitialization;
   }, []);
@@ -82,25 +97,23 @@ function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => setOrganizations([]));
   }, [authenticated]);
 
-  const login = useCallback(() => {
+  const login = useCallback(async (): Promise<void> => {
     if (!window.isSecureContext) {
       setAuthError('Secure sign-in requires HTTPS or localhost. Open this application through HTTPS or an SSH tunnel using localhost.');
       return;
     }
 
-    void ensureSession().then((loggedIn) => {
+    try {
+      const loggedIn = await ensureSession();
+      if (sessionInitializationFailed) return;
       if (loggedIn) {
         window.location.assign('/dashboard');
         return;
       }
-      try {
-        void keycloak
-          .login({ redirectUri: `${window.location.origin}/dashboard` })
-          .catch(() => setAuthError('Unable to start Keycloak sign-in. Please try again or contact your administrator.'));
-      } catch {
-        setAuthError('Unable to start Keycloak sign-in. Please try again or contact your administrator.');
-      }
-    });
+      await keycloak.login({ redirectUri: `${window.location.origin}/dashboard` });
+    } catch {
+      setAuthError('Unable to start Keycloak sign-in. Please try again or contact your administrator.');
+    }
   }, [ensureSession]);
 
   const logout = useCallback(() => {
@@ -165,9 +178,13 @@ function PublicHomepage() {
 function LoginPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const loginStarted = useRef(false);
   useEffect(() => {
     if (!window.isSecureContext) return;
-    if (auth.ready && !auth.authenticated) auth.login();
+    if (auth.ready && !auth.authenticated && !loginStarted.current) {
+      loginStarted.current = true;
+      void auth.login();
+    }
   }, [auth.ready, auth.authenticated, auth.login]);
 
   if (!window.isSecureContext) {

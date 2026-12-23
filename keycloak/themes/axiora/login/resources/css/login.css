@@ -90,6 +90,19 @@ body,
   padding: 34px 38px 42px;
 }
 
+.axiora-doctor {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 58%;
+  max-height: 72%;
+  object-fit: contain;
+  object-position: bottom;
+  z-index: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 18px rgba(18, 104, 111, 0.22));
+}
+
 .axiora-story-mark {
   display: flex;
   align-items: center;
@@ -111,6 +124,8 @@ body,
   color: #fff;
   font-family: Impact, "Arial Narrow", sans-serif;
   letter-spacing: 0.02em;
+  position: relative;
+  z-index: 2;
 }
 
 .axiora-quote-mark {

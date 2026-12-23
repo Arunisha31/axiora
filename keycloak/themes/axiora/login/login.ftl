@@ -83,15 +83,16 @@
             </#if>
         </#if>
 
-        <#assign frontendBaseUrl = client.baseUrl!''>
-        <#if frontendBaseUrl?length == 0 && realm.attributes?? && realm.attributes.frontendBaseUrl??>
-            <#assign frontendBaseUrl = realm.attributes.frontendBaseUrl>
+        <#assign frontendBaseUrl = realm.attributes.frontendBaseUrl!''>
+        <#if frontendBaseUrl?length == 0>
+            <#assign frontendBaseUrl = client.baseUrl!''>
         </#if>
-        <p class="axiora-registration">
-            Don't have an account?
-            <a class="axiora-registration-link"
-               data-frontend-base-url="${frontendBaseUrl}"
-               href="${frontendBaseUrl!''}/organization-registration"><strong>Register Now</strong></a>
-        </p>
+        <#if frontendBaseUrl?length gt 0>
+            <p class="axiora-registration">
+                Don't have an account?
+                <a class="axiora-registration-link"
+                   href="${frontendBaseUrl?trim?remove_ending('/')}/organization-registration"><strong>Register Now</strong></a>
+            </p>
+        </#if>
     </#if>
 </@layout.registrationLayout>

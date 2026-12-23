@@ -20,18 +20,4 @@
       submit.disabled = true;
     });
   }
-
-  var registrationLink = document.querySelector('.axiora-registration-link');
-  if (registrationLink) {
-    var configuredBaseUrl = registrationLink.getAttribute('data-frontend-base-url') || '';
-    if (!configuredBaseUrl) {
-      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-        configuredBaseUrl = 'http://localhost:5173';
-      } else {
-        configuredBaseUrl = window.location.protocol + '//' + window.location.hostname +
-          (window.location.protocol === 'https:' ? '' : ':5173');
-      }
-    }
-    registrationLink.href = configuredBaseUrl.replace(/\/$/, '') + '/organization-registration';
-  }
 }());

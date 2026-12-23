@@ -6,6 +6,7 @@ import Hero from './components/Hero';
 import Highlights from './components/Highlights';
 import Features from './components/Features';
 import Footer from './components/Footer';
+import AboutSection from './components/AboutSection';
 import AuthLoading from './components/AuthLoading';
 import './App.css';
 
@@ -171,14 +172,7 @@ function PublicHomepage() {
         <Hero />
         <Highlights />
         <Features />
-        <section className="about-section" id="about">
-          <span>About AXIORA</span>
-          <p>
-            AXIORA is a modular Enterprise Resource Planning platform designed to simplify
-            organizational operations through a centralized digital workspace. Starting with
-            healthcare, AXIORA is designed to support multiple industries through an extensible architecture.
-          </p>
-        </section>
+        <AboutSection />
       </main>
       <Footer />
     </div>

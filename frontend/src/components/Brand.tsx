@@ -1,8 +1,12 @@
 import axioraLogo from '../assets/axiora-logo.svg';
 
-export default function Brand() {
+type BrandProps = {
+  inverted?: boolean;
+};
+
+export default function Brand({ inverted = false }: BrandProps) {
   return (
-    <a className="brand" href="/" aria-label="AXIORA homepage">
+    <a className={`brand${inverted ? ' brand-inverted' : ''}`} href="/" aria-label="AXIORA homepage">
       <img className="brand-mark" src={axioraLogo} alt="" aria-hidden="true" />
       <span>AXIORA</span>
     </a>

@@ -4,7 +4,7 @@ export default function Footer() {
   return (
     <footer id="contact">
       <div className="footer-main">
-        <Brand />
+        <Brand inverted />
         <nav aria-label="Footer navigation">
           <a href="#home">Home</a>
           <a href="#features">Features</a>

@@ -61,6 +61,11 @@ fi
 
 sudo docker compose up -d --build
 
+KEYCLOAK_ADMIN="$(sed -n 's/^KEYCLOAK_ADMIN=//p' "$ENV_FILE" | head -n 1 | tr -d '\r')"
+KEYCLOAK_ADMIN_PASSWORD="$(sed -n 's/^KEYCLOAK_ADMIN_PASSWORD=//p' "$ENV_FILE" | head -n 1 | tr -d '\r')"
+KEYCLOAK_ADMIN="$KEYCLOAK_ADMIN" KEYCLOAK_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" \
+  bash "$SCRIPT_DIR/configure-keycloak.sh"
+
 echo "Waiting for PostgreSQL..."
 for _ in $(seq 1 60); do
   if sudo docker compose exec -T postgres pg_isready -U axiora -d axiora >/dev/null 2>&1; then

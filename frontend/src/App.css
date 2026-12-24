@@ -205,6 +205,22 @@ footer .brand { color:#fff; }
   .auth-loading-brand, .auth-loading-spinner, .auth-loading-progress span { animation-duration: 2.5s; }
 }
 .auth-card { display:grid; gap:12px; }
+.access-denied-page,
+.role-request-page {
+  color:#0f172a;
+  background:#fff;
+}
+.access-denied-page h1,
+.role-request-page h1 {
+  margin:0 0 8px;
+  color:#0f172a;
+  font-size:32px;
+  line-height:1.15;
+}
+.access-denied-page p,
+.role-request-page p { color:#475569; line-height:1.65; }
+.access-denied-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+.access-denied-actions button { border:0; }
 .organization-selection {
   width: min(620px, calc(100% - 32px));
   background: #fff;

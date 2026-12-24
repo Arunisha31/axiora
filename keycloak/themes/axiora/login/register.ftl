@@ -77,6 +77,20 @@
                 </div>
             </#if>
 
+            <div class="axiora-field">
+                <label for="requestedRole">Employee role</label>
+                <div class="axiora-input-wrap">
+                    <select id="requestedRole" name="user.attributes.requestedRole" required>
+                        <option value="" disabled <#if !(register.formData['user.attributes.requestedRole']??)>selected</#if>>Select an employee role</option>
+                        <option value="HR" <#if (register.formData['user.attributes.requestedRole']!'') == 'HR'>selected</#if>>HR</option>
+                        <option value="RECEPTIONIST" <#if (register.formData['user.attributes.requestedRole']!'') == 'RECEPTIONIST'>selected</#if>>RECEPTIONIST</option>
+                        <option value="DOCTOR" <#if (register.formData['user.attributes.requestedRole']!'') == 'DOCTOR'>selected</#if>>DOCTOR</option>
+                        <option value="NURSE" <#if (register.formData['user.attributes.requestedRole']!'') == 'NURSE'>selected</#if>>Nurse</option>
+                        <option value="MANAGER" <#if (register.formData['user.attributes.requestedRole']!'') == 'MANAGER'>selected</#if>>Manager</option>
+                    </select>
+                </div>
+            </div>
+
             <#if recaptchaRequired??>
                 <div class="g-recaptcha" data-sitekey="${recaptchaSiteKey}" data-size="compact"></div>
             </#if>

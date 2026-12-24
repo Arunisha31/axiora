@@ -9,6 +9,7 @@ import Footer from './components/Footer';
 import AboutSection from './components/AboutSection';
 import AuthLoading from './components/AuthLoading';
 import AccessDenied from './pages/AccessDenied';
+import RoleRequest from './pages/RoleRequest';
 import PlaceholderDashboard from './dashboards/PlaceholderDashboard';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -190,7 +191,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function RoleGuard({ role, children }: { role: ApplicationRole; children: ReactNode }) {
   const auth = useAuth();
   if (!auth.rolesReady) return <main className="page-state">Verifying application role...</main>;
-  if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
+  if (auth.roles.length === 0) return <Navigate to="/role-request" replace />;
   if (!auth.roles.includes(role)) return <Navigate to="/access-denied" replace />;
   if (auth.activeRole !== role) return <Navigate to="/dashboard" replace />;
   return <ProtectedRoute>{children}</ProtectedRoute>;
@@ -198,7 +199,7 @@ function RoleGuard({ role, children }: { role: ApplicationRole; children: ReactN
 
 function RoleSelectionPage() {
   const auth = useAuth();
-  if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
+  if (auth.roles.length === 0) return <Navigate to="/role-request" replace />;
   if (auth.roles.length === 1) return <Navigate to={ROLE_DASHBOARD_PATH[auth.roles[0]]} replace />;
   return (
     <main className="auth-card">
@@ -257,6 +258,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/organization-registration" element={<OrganizationRegistrationPage />} />
           <Route path="/access-denied" element={<AccessDenied />} />
+          <Route path="/role-request" element={<ProtectedRoute><RoleRequest /></ProtectedRoute>} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardRouter /></ProtectedRoute>} />
           <Route path="/dashboard/admin" element={<RoleGuard role="ORG_ADMIN"><DashboardShell role="ORG_ADMIN" /></RoleGuard>} />
           <Route path="/dashboard/hr" element={<RoleGuard role="HR"><DashboardShell role="HR" /></RoleGuard>} />

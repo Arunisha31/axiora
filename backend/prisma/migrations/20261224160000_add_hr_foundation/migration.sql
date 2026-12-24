@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS "Department" (
 );
 
 CREATE TABLE IF NOT EXISTS "Employee" (
-  "id" TEXT NOT NOT NULL,
+  "id" TEXT NOT NULL,
   "employeeCode" TEXT NOT NULL,
   "organizationId" TEXT NOT NULL,
   "userId" TEXT,

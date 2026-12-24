@@ -42,7 +42,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 CREATE TABLE IF NOT EXISTS "AuditEvent" (
-    "id" TEXT NOT NOT NULL,
+    "id" TEXT NOT NULL,
     "userId" TEXT,
     "action" TEXT NOT NULL,
     "metadata" JSONB,

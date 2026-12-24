@@ -26,12 +26,8 @@ type AuthContextValue = {
   logout: () => void;
   ensureSession: () => Promise<boolean>;
   authError: string | null;
-  organizations: Array<{ id: string; name: string }>;
-  activeOrganizationId: string | null;
-  selectOrganization: (id: string) => void;
-  organizationsReady: boolean;
-  organizationsError: string | null;
   roles: ApplicationRole[];
+  rolesReady: boolean;
   permissions: string[];
   activeRole: ApplicationRole | null;
   selectRole: (role: ApplicationRole) => void;
@@ -45,11 +41,8 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [organizations, setOrganizations] = useState<Array<{ id: string; name: string }>>([]);
-  const [organizationsReady, setOrganizationsReady] = useState(false);
-  const [organizationsError, setOrganizationsError] = useState<string | null>(null);
-  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(sessionStorage.getItem('axiora-active-organization'));
   const [roles, setRoles] = useState<ApplicationRole[]>([]);
+  const [rolesReady, setRolesReady] = useState(false);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [activeRole, setActiveRole] = useState<ApplicationRole | null>(() => {
     const stored = sessionStorage.getItem('axiora-active-role');
@@ -93,8 +86,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!authenticated) return;
-    setOrganizationsReady(false);
-    setOrganizationsError(null);
+    setRolesReady(false);
     void fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'}/auth/me`, {
       headers: { Authorization: `Bearer ${keycloak.token}` },
     })
@@ -103,27 +95,16 @@ function AuthProvider({ children }: { children: ReactNode }) {
         return response.json();
       })
       .then((profile) => {
-        setOrganizations(profile?.organizations ?? []);
         setRoles(Array.isArray(profile?.roles) ? profile.roles.filter(isApplicationRole) : []);
         setPermissions(Array.isArray(profile?.permissions) ? profile.permissions : []);
-        setOrganizationsReady(true);
+        setRolesReady(true);
       })
-      .catch((error) => {
-        setOrganizations([]);
+      .catch(() => {
         setRoles([]);
         setPermissions([]);
-        setOrganizationsReady(true);
-        setOrganizationsError(error instanceof Error ? error.message : 'Unable to load organization memberships.');
+        setRolesReady(true);
       });
   }, [authenticated]);
-
-  useEffect(() => {
-    if (!organizationsReady) return;
-    if (activeOrganizationId && !organizations.some((organization) => organization.id === activeOrganizationId)) {
-      sessionStorage.removeItem('axiora-active-organization');
-      setActiveOrganizationId(null);
-    }
-  }, [organizationsReady, organizations, activeOrganizationId]);
 
   useEffect(() => {
     if (activeRole && !roles.includes(activeRole)) {
@@ -151,19 +132,15 @@ function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
-    ready, authenticated, login, logout, ensureSession, authError, organizations,
-    activeOrganizationId, organizationsReady, organizationsError,
-    selectOrganization: (id) => {
-      sessionStorage.setItem('axiora-active-organization', id);
-      setActiveOrganizationId(id);
-    },
+    ready, authenticated, login, logout, ensureSession, authError,
+    rolesReady,
     roles, permissions, activeRole,
     selectRole: (role) => {
       if (!roles.includes(role)) return;
       sessionStorage.setItem('axiora-active-role', role);
       setActiveRole(role);
     },
-  }), [ready, authenticated, login, logout, ensureSession, authError, organizations, organizationsReady, organizationsError, activeOrganizationId, roles, permissions, activeRole]);
+  }), [ready, authenticated, login, logout, ensureSession, authError, rolesReady, roles, permissions, activeRole]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -207,60 +184,16 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   useEffect(() => { void auth.ensureSession(); }, [auth.ensureSession]);
   if (!auth.ready) return <main className="page-state">Loading session...</main>;
   if (!auth.authenticated) return <Navigate to="/login" replace state={{ from: location }} />;
-  if (!auth.activeOrganizationId) return <Navigate to="/organizations" replace />;
   return children;
 }
 
 function RoleGuard({ role, children }: { role: ApplicationRole; children: ReactNode }) {
   const auth = useAuth();
+  if (!auth.rolesReady) return <main className="page-state">Verifying application role...</main>;
   if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
   if (!auth.roles.includes(role)) return <Navigate to="/access-denied" replace />;
   if (auth.activeRole !== role) return <Navigate to="/dashboard" replace />;
   return <ProtectedRoute>{children}</ProtectedRoute>;
-}
-
-function OrganizationSelectionPage() {
-  const auth = useAuth();
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (!auth.authenticated) return;
-    if (!auth.organizationsReady || auth.organizationsError) return;
-    if (auth.organizations.length === 1) {
-      auth.selectOrganization(auth.organizations[0].id);
-      navigate('/dashboard', { replace: true });
-    }
-  }, [auth.authenticated, auth.organizationsReady, auth.organizationsError, auth.organizations, auth.selectOrganization, navigate]);
-  if (!auth.authenticated) return <Navigate to="/login" replace />;
-  if (!auth.organizationsReady) return <main className="page-state">Loading organizations...</main>;
-  if (auth.organizationsError) {
-    return (
-      <main className="auth-card organization-selection">
-        <h1>Organization unavailable</h1>
-        <p>AXIORA could not verify your organization memberships. Contact an administrator or try again.</p>
-      </main>
-    );
-  }
-  if (auth.organizations.length === 0) {
-    return (
-      <main className="auth-card organization-selection">
-        <h1>No organization membership</h1>
-        <p>No verified organization memberships are available. Contact your AXIORA organization administrator or account administrator to be assigned.</p>
-        <button type="button" onClick={auth.logout}>Sign out</button>
-      </main>
-    );
-  }
-  if (auth.organizations.length === 1) return <main className="page-state">Opening your organization...</main>;
-  return (
-    <main className="auth-card organization-selection">
-      <h1>Select organization</h1>
-      {auth.organizations.map((organization) => (
-        <button key={organization.id} onClick={() => {
-          auth.selectOrganization(organization.id);
-          navigate('/dashboard', { replace: true });
-        }}>{organization.name}</button>
-      ))}
-    </main>
-  );
 }
 
 function RoleSelectionPage() {
@@ -285,6 +218,7 @@ function DashboardRouter() {
       auth.selectRole(auth.roles[0]);
     }
   }, [auth.roles, auth.activeRole, auth.selectRole]);
+  if (!auth.rolesReady) return <main className="page-state">Verifying application role...</main>;
   if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
   if (auth.roles.length === 1) {
     if (auth.activeRole !== auth.roles[0]) return <main className="page-state">Selecting assigned role...</main>;
@@ -322,7 +256,6 @@ export default function App() {
           <Route path="/" element={<PublicHomepage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/organization-registration" element={<OrganizationRegistrationPage />} />
-          <Route path="/organizations" element={<OrganizationSelectionPage />} />
           <Route path="/access-denied" element={<AccessDenied />} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardRouter /></ProtectedRoute>} />
           <Route path="/dashboard/admin" element={<RoleGuard role="ORG_ADMIN"><DashboardShell role="ORG_ADMIN" /></RoleGuard>} />

@@ -19,6 +19,10 @@ import EmployeeList from './modules/hr/pages/EmployeeList';
 import EmployeeCreate from './modules/hr/pages/EmployeeCreate';
 import EmployeeDetails from './modules/hr/pages/EmployeeDetails';
 import EmployeeEdit from './modules/hr/pages/EmployeeEdit';
+import DepartmentList from './modules/hr/pages/DepartmentList';
+import DepartmentCreate from './modules/hr/pages/DepartmentCreate';
+import DepartmentDetails from './modules/hr/pages/DepartmentDetails';
+import DepartmentEdit from './modules/hr/pages/DepartmentEdit';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -290,6 +294,8 @@ function DashboardShell({ role }: { role: ApplicationRole }) {
 function HRDashboardContent({ isBase }: { isBase: boolean }) {
   const employeeEdit = useMatch('/dashboard/hr/employees/:employeeId/edit');
   const employeeDetails = useMatch('/dashboard/hr/employees/:employeeId');
+  const departmentEdit = useMatch('/dashboard/hr/departments/:departmentId/edit');
+  const departmentDetails = useMatch('/dashboard/hr/departments/:departmentId');
   const location = useLocation();
 
   if (isBase) return <HROverview />;
@@ -297,6 +303,10 @@ function HRDashboardContent({ isBase }: { isBase: boolean }) {
   if (location.pathname === '/dashboard/hr/employees/add') return <EmployeeCreate />;
   if (employeeEdit?.params.employeeId) return <EmployeeEdit key={employeeEdit.params.employeeId} employeeId={employeeEdit.params.employeeId} />;
   if (employeeDetails?.params.employeeId) return <EmployeeDetails key={employeeDetails.params.employeeId} employeeId={employeeDetails.params.employeeId} />;
+  if (location.pathname === '/dashboard/hr/departments') return <DepartmentList />;
+  if (location.pathname === '/dashboard/hr/departments/add') return <DepartmentCreate />;
+  if (departmentEdit?.params.departmentId) return <DepartmentEdit key={departmentEdit.params.departmentId} departmentId={departmentEdit.params.departmentId} />;
+  if (departmentDetails?.params.departmentId) return <DepartmentDetails key={departmentDetails.params.departmentId} departmentId={departmentDetails.params.departmentId} />;
   return <ModulePlaceholder role="HR" />;
 }
 

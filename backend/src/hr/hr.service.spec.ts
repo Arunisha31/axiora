@@ -5,7 +5,7 @@ import { HrOrganizationService } from './hr-organization.service.js';
 import { HrService } from './hr.service.js';
 
 function createPrisma(organizations = [{ id: 'org-1' }]) {
-  return {
+  const prisma = {
     organization: {
       findMany: vi.fn().mockResolvedValue(organizations),
       findUnique: vi.fn().mockResolvedValue({ id: 'org-2' }),
@@ -14,14 +14,21 @@ function createPrisma(organizations = [{ id: 'org-1' }]) {
       count: vi.fn().mockResolvedValue(20),
       groupBy: vi.fn().mockResolvedValue([]),
       findMany: vi.fn().mockResolvedValue([]),
-      findFirst: vi.fn().mockResolvedValue({ id: 'employee-2' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'employee-2', departmentId: 'department-1' }),
       update: vi.fn().mockResolvedValue({ id: 'employee-2' }),
     },
     department: {
       count: vi.fn().mockResolvedValue(11),
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({ id: 'department-1' }),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    $transaction: vi.fn(),
   };
+  prisma.$transaction.mockImplementation(
+    (callback: (transaction: typeof prisma) => Promise<unknown>) => callback(prisma),
+  );
+  return prisma;
 }
 
 describe('HrService', () => {

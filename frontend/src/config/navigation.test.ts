@@ -20,5 +20,6 @@ describe('role navigation', () => {
   it('filters nested items by verified permissions', () => {
     const hrEmployees = ROLE_NAVIGATION.HR.find((item) => item.id === 'hr-employees');
     expect(hrEmployees?.children?.some((child) => child.requiredPermissions?.includes('employees.manage'))).toBe(true);
+    expect(hrEmployees?.children?.some((child) => child.label === 'Department Management')).toBe(true);
   });
 });

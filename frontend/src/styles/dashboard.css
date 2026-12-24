@@ -178,6 +178,15 @@
 .hr-toast-success { border-left:4px solid #16834a; }
 .hr-toast-error { border-left:4px solid #b33d4b; color:#84333d; }
 .hr-toast button { border:0; background:none; color:inherit; font-size:20px; cursor:pointer; }
+.department-filters { grid-template-columns:minmax(220px,2fr) minmax(160px,1fr); }
+.department-table { min-width:1100px; }
+.department-name-link { color:#13777b; font-weight:750; text-decoration:none; }
+.department-name-link:hover { text-decoration:underline; }
+.department-form-hint { color:var(--dash-muted); font-size:11px; font-weight:400; line-height:1.4; }
+.department-stat-grid { margin-top:4px; }
+.department-profile-grid { margin-bottom:16px; }
+.department-employee-directory { overflow:hidden; }
+.department-employee-table { min-width:900px; }
 @media (max-width:1000px) {
   .employee-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
@@ -185,6 +194,7 @@
   .employee-page-heading { align-items:flex-start; flex-direction:column; }
   .employee-directory-header { padding-bottom:16px !important; }
   .employee-filters { grid-template-columns:1fr; }
+  .department-filters { grid-template-columns:1fr; }
   .employee-form-grid,.employee-profile-grid { grid-template-columns:1fr; }
   .employee-form-wide { grid-column:auto; }
   .employee-profile-card dl > div { grid-template-columns:1fr; gap:4px; }

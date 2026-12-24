@@ -48,39 +48,43 @@ model Department {
   code           String
   description    String?
   isActive       Boolean      @default(true)
+  headEmployeeId String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   employees      Employee[]
+  headEmployee   Employee?    @relation("DepartmentHead", fields: [headEmployeeId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, code])
   @@unique([organizationId, name])
   @@index([organizationId])
+  @@index([headEmployeeId])
 }
 
 model Employee {
-  id               String           @id @default(uuid())
-  employeeCode     String
-  organizationId   String
-  userId           String?          @unique
-  firstName        String
-  lastName         String
-  email            String
-  phone            String?
-  dateOfBirth      DateTime?
-  gender           String?
-  address          String?
-  designation      String
-  departmentId     String
-  employeeRole     String
-  employmentType   EmploymentType
-  employmentStatus EmploymentStatus
-  joiningDate      DateTime
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  department       Department       @relation(fields: [departmentId], references: [id])
-  user             User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id                String           @id @default(uuid())
+  employeeCode      String
+  organizationId    String
+  userId            String?          @unique
+  firstName         String
+  lastName          String
+  email             String
+  phone             String?
+  dateOfBirth       DateTime?
+  gender            String?
+  address           String?
+  designation       String
+  departmentId      String
+  employeeRole      String
+  employmentType    EmploymentType
+  employmentStatus  EmploymentStatus
+  joiningDate       DateTime
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department        Department       @relation(fields: [departmentId], references: [id])
+  headedDepartments Department[]     @relation("DepartmentHead")
+  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, employeeCode])
   @@index([organizationId, employmentStatus])

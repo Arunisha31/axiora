@@ -7,7 +7,7 @@ import { EmployeeListQueryDto, type CreateEmployeeDto } from './employee.dto.js'
 const departmentId = '10000000-0000-4000-8000-000000000001';
 
 function createPrisma() {
-  return {
+  const prisma = {
     organization: {
       findMany: vi.fn().mockResolvedValue([{ id: 'org-1' }]),
       findUnique: vi.fn(),
@@ -15,6 +15,7 @@ function createPrisma() {
     department: {
       findFirst: vi.fn().mockResolvedValue({ id: departmentId }),
       findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
     employee: {
       create: vi.fn().mockResolvedValue({ id: 'employee-1' }),
@@ -26,8 +27,12 @@ function createPrisma() {
       findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(26),
       update: vi.fn().mockResolvedValue({ id: 'employee-1' }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    $transaction: vi.fn(),
   };
+  prisma.$transaction.mockImplementation((callback: (transaction: typeof prisma) => Promise<unknown>) => callback(prisma));
+  return prisma;
 }
 
 function serviceFor(prisma: ReturnType<typeof createPrisma>) {
@@ -165,6 +170,27 @@ describe('EmployeeService', () => {
     expect(prisma.employee.update).toHaveBeenNthCalledWith(2, expect.objectContaining({
       data: { employmentStatus: 'ACTIVE' },
     }));
+    expect(prisma.department.updateMany).toHaveBeenCalledWith({
+      where: { organizationId: 'org-1', headEmployeeId: 'employee-1' },
+      data: { headEmployeeId: null },
+    });
+  });
+
+  it('rejects employee reactivation in an inactive department', async () => {
+    vi.stubEnv('HR_ORGANIZATION_ID', '');
+    const prisma = createPrisma();
+    prisma.employee.findFirst.mockResolvedValue({
+      id: 'employee-1',
+      departmentId,
+      dateOfBirth: null,
+      joiningDate: new Date('2020-01-01T00:00:00.000Z'),
+      employmentStatus: 'INACTIVE',
+    });
+    prisma.department.findFirst.mockResolvedValue(null);
+
+    await expect(serviceFor(prisma).updateStatus('employee-1', { employmentStatus: 'ACTIVE' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.employee.update).not.toHaveBeenCalled();
   });
 
   it('searches, filters, sorts and paginates on the server', async () => {

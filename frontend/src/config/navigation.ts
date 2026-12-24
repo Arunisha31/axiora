@@ -36,7 +36,7 @@ export const ROLE_NAVIGATION: Record<ApplicationRole, NavItem[]> = {
     item('hr-employees', 'Employee Management', '/dashboard/hr/employees', 'people', 2, ['employees.manage'], [
       item('hr-employees-all', 'All Employees', '/dashboard/hr/employees', 'people', 1, ['employees.manage']),
       item('hr-employees-add', 'Add Employee', '/dashboard/hr/employees/add', 'people', 2, ['employees.manage']),
-      item('hr-departments', 'Departments', '/dashboard/hr/departments', 'people', 3, ['employees.manage']),
+      item('hr-departments', 'Department Management', '/dashboard/hr/departments', 'people', 3, ['employees.manage']),
     ]),
     item('hr-attendance', 'Attendance', '/dashboard/hr/attendance', 'calendar', 3, ['attendance.manage']),
     item('hr-leave', 'Leave Management', '/dashboard/hr/leave', 'calendar', 4, ['leave.manage']),

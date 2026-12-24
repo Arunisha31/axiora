@@ -91,14 +91,30 @@ function AuthProvider({ children }: { children: ReactNode }) {
     if (!authenticated) return;
     setRolesReady(false);
     setRolesError(null);
-    void fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'}/auth/me`, {
-      headers: { Authorization: `Bearer ${keycloak.token}` },
-    })
+    void (async () => {
+      try {
+        await keycloak.updateToken(30);
+      } catch {
+        setRolesError('Keycloak access token could not be refreshed.');
+        setRolesReady(true);
+        return;
+      }
+      if (!keycloak.token) {
+        setRolesError('Keycloak did not provide an access token.');
+        setRolesReady(true);
+        return;
+      }
+      return fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'}/auth/me`, {
+        headers: { Authorization: `Bearer ${keycloak.token}` },
+      });
+    })()
       .then(async (response) => {
+        if (!response) return null;
         if (!response.ok) throw new Error(`Authentication profile request failed (${response.status})`);
         return response.json();
       })
       .then((profile) => {
+        if (!profile) return;
         setRoles(Array.isArray(profile?.roles) ? profile.roles.filter(isApplicationRole) : []);
         setPermissions(Array.isArray(profile?.permissions) ? profile.permissions : []);
         setRolesReady(true);

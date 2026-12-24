@@ -52,7 +52,7 @@ services:
       PORT: 3000
       CORS_ORIGINS: http://localhost:5173
       DATABASE_URL: postgresql://axiora:${POSTGRES_PASSWORD:-axiora-dev-only}@postgres:5432/axiora?schema=public
-      KEYCLOAK_ISSUER: http://localhost:8080/realms/axiora
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8080/realms/axiora}
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/axiora/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: axiora-backend
     ports:

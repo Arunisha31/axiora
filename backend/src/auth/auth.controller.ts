@@ -15,8 +15,6 @@ export class AuthController {
     const identity = request.user;
     const roles = (identity.roles ?? []).filter(isApplicationRole);
     let user: { id: string; keycloakId: string; email: string; name: string | null } | null = null;
-    let organizations: Array<{ id: string; name: string }> = [];
-    let organizationMembershipsAvailable = false;
     try {
       const synchronizedUser = await this.prisma.user.upsert({
         where: { keycloakId: identity.keycloakId },
@@ -26,14 +24,11 @@ export class AuthController {
           name: identity.name,
         },
         update: { email: identity.email, name: identity.name },
-        include: { memberships: { include: { organization: true } } },
       });
       user = synchronizedUser;
-      organizations = synchronizedUser.memberships.map((membership) => membership.organization);
-      organizationMembershipsAvailable = true;
     } catch (error) {
-      // Dashboard shell authorization is Keycloak/JWT based and must not depend on Prisma availability or memberships.
-      this.logger.warn(`Optional Prisma identity/membership synchronization failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+      // Dashboard shell authorization is Keycloak/JWT based and must not depend on Prisma availability.
+      this.logger.warn(`Optional Prisma identity synchronization failed: ${error instanceof Error ? error.message : 'unknown error'}`);
     }
     return {
       id: user?.id ?? identity.keycloakId,
@@ -42,8 +37,6 @@ export class AuthController {
       name: user?.name ?? identity.name ?? null,
       roles,
       permissions: permissionsForRoles(roles),
-      organizations,
-      organizationMembershipsAvailable,
     };
   }
 }

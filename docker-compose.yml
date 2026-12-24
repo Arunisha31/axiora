@@ -55,6 +55,7 @@ services:
       KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8080/realms/axiora}
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/axiora/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: axiora-backend
+      HR_ORGANIZATION_ID: ${HR_ORGANIZATION_ID:-}
     ports:
       - "3000:3000"
     depends_on:

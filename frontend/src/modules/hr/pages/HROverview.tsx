@@ -10,57 +10,23 @@ export default function HROverview() {
   const [data, setData] = useState<HROverviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const { activeOrganizationId: organizationId, organizations, organizationsReady, organizationsError, selectOrganization } = auth;
 
   const load = useCallback(async () => {
-    if (!organizationsReady) return;
-    if (!organizationId) {
-      setData(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
       await keycloak.updateToken(30);
       if (!keycloak.token) throw new Error('Keycloak did not provide an access token.');
-      setData(await getHROverview(keycloak.token, organizationId));
+      setData(await getHROverview(keycloak.token));
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load HR overview.');
     } finally {
       setLoading(false);
     }
-  }, [organizationId, organizationsReady]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
-  if (!organizationsReady) return <LoadingSkeleton />;
-  if (organizationsError) {
-    return <EmptyState title="Organization membership unavailable" message={`Verified organization memberships could not be loaded: ${organizationsError}`} />;
-  }
-  if (organizations.length > 1 && !organizationId) {
-    return (
-      <section>
-        <div className="dashboard-welcome"><div><span>Human Resources</span><h2>Select an organization</h2><p>Choose an organization you are authorized to access.</p></div></div>
-        <label>
-          Organization
-          <select value="" onChange={(event) => selectOrganization(event.target.value)}>
-            <option value="" disabled>Select an organization</option>
-            {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-          </select>
-        </label>
-      </section>
-    );
-  }
-  if (!organizationId) {
-    return (
-      <section>
-        <div className="dashboard-welcome"><div><span>Human Resources</span><h2>Organization membership required</h2><p>Your dashboard access remains available, but HR data requires a verified organization membership.</p></div></div>
-        <EmptyState title="No organization membership found" message="Ask an organization administrator to verify your membership before accessing tenant HR data." />
-      </section>
-    );
-  }
   if (loading) return <LoadingSkeleton />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
   if (!data) return <EmptyState title="No HR data" message="No overview data was returned." />;

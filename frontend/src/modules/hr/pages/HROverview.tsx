@@ -10,9 +10,10 @@ export default function HROverview() {
   const [data, setData] = useState<HROverviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const organizationId = sessionStorage.getItem('axiora-active-organization');
+  const { activeOrganizationId: organizationId, organizations, organizationsReady, organizationsError, selectOrganization } = auth;
 
   const load = useCallback(async () => {
+    if (!organizationsReady) return;
     if (!organizationId) {
       setData(null);
       setError(null);
@@ -30,15 +31,33 @@ export default function HROverview() {
     } finally {
       setLoading(false);
     }
-  }, [organizationId]);
+  }, [organizationId, organizationsReady]);
 
   useEffect(() => { void load(); }, [load]);
 
+  if (!organizationsReady) return <LoadingSkeleton />;
+  if (organizationsError) {
+    return <EmptyState title="Organization membership unavailable" message={`Verified organization memberships could not be loaded: ${organizationsError}`} />;
+  }
+  if (organizations.length > 1 && !organizationId) {
+    return (
+      <section>
+        <div className="dashboard-welcome"><div><span>Human Resources</span><h2>Select an organization</h2><p>Choose an organization you are authorized to access.</p></div></div>
+        <label>
+          Organization
+          <select value="" onChange={(event) => selectOrganization(event.target.value)}>
+            <option value="" disabled>Select an organization</option>
+            {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+          </select>
+        </label>
+      </section>
+    );
+  }
   if (!organizationId) {
     return (
       <section>
-        <div className="dashboard-welcome"><div><span>Human Resources</span><h2>HR data setup unavailable</h2><p>No active organization is selected. Ask an administrator to verify your organization membership.</p></div></div>
-        <EmptyState title="Organization data is unavailable" message="Dashboard access remains available, but tenant HR data requires verified organization context." />
+        <div className="dashboard-welcome"><div><span>Human Resources</span><h2>Organization membership required</h2><p>Your dashboard access remains available, but HR data requires a verified organization membership.</p></div></div>
+        <EmptyState title="No organization membership found" message="Ask an organization administrator to verify your membership before accessing tenant HR data." />
       </section>
     );
   }

@@ -15,6 +15,7 @@ import DashboardLayout from './layouts/DashboardLayout';
 import PermissionGuard from './guards/PermissionGuard';
 import ModulePlaceholder from './components/dashboard/ModulePlaceholder';
 import HROverview from './modules/hr/pages/HROverview';
+import { resolveActiveOrganization, type OrganizationMembership } from './auth/organization-context';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -37,6 +38,11 @@ type AuthContextValue = {
   rolesError: string | null;
   permissions: string[];
   employeeName: string | null;
+  organizations: OrganizationMembership[];
+  organizationsReady: boolean;
+  organizationsError: string | null;
+  activeOrganizationId: string | null;
+  selectOrganization: (organizationId: string) => void;
   activeRole: ApplicationRole | null;
   selectRole: (role: ApplicationRole) => void;
 };
@@ -54,6 +60,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [rolesError, setRolesError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [employeeName, setEmployeeName] = useState<string | null>(null);
+  const [organizations, setOrganizations] = useState<OrganizationMembership[]>([]);
+  const [organizationsReady, setOrganizationsReady] = useState(false);
+  const [organizationsError, setOrganizationsError] = useState<string | null>(null);
+  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(null);
   const [activeRole, setActiveRole] = useState<ApplicationRole | null>(() => {
     const stored = sessionStorage.getItem('axiora-active-role');
     return isApplicationRole(stored) ? stored : null;
@@ -98,6 +108,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
     if (!authenticated) return;
     setRolesReady(false);
     setRolesError(null);
+    setOrganizationsReady(false);
+    setOrganizationsError(null);
+    setOrganizations([]);
+    setActiveOrganizationId(null);
     void (async () => {
       try {
         await keycloak.updateToken(30);
@@ -125,17 +139,34 @@ function AuthProvider({ children }: { children: ReactNode }) {
         setRoles(Array.isArray(profile?.roles) ? profile.roles.filter(isApplicationRole) : []);
         setPermissions(Array.isArray(profile?.permissions) ? profile.permissions : []);
         setEmployeeName(typeof profile?.name === 'string' ? profile.name : null);
-        if (!sessionStorage.getItem('axiora-active-organization') &&
-          Array.isArray(profile?.organizations) && profile.organizations.length === 1 &&
-          typeof profile.organizations[0]?.id === 'string') {
-          sessionStorage.setItem('axiora-active-organization', profile.organizations[0].id);
-        }
+        const membershipDataAvailable = profile?.organizationMembershipsAvailable !== false && Array.isArray(profile?.organizations);
+        const verifiedOrganizations = membershipDataAvailable
+          ? profile.organizations.filter((organization: unknown): organization is OrganizationMembership =>
+            typeof organization === 'object' && organization !== null &&
+            typeof (organization as OrganizationMembership).id === 'string' &&
+            typeof (organization as OrganizationMembership).name === 'string')
+          : [];
+        setOrganizations(verifiedOrganizations);
+        const selectedOrganizationId = resolveActiveOrganization(
+          verifiedOrganizations,
+          membershipDataAvailable ? sessionStorage.getItem('axiora-active-organization') : null,
+        );
+        if (selectedOrganizationId) sessionStorage.setItem('axiora-active-organization', selectedOrganizationId);
+        else sessionStorage.removeItem('axiora-active-organization');
+        setActiveOrganizationId(selectedOrganizationId);
+        setOrganizationsError(membershipDataAvailable ? null : 'The server could not verify organization memberships. Refresh and try again.');
+        setOrganizationsReady(true);
         setRolesReady(true);
       })
       .catch((error) => {
         setRoles([]);
         setPermissions([]);
         setRolesError(error instanceof Error ? error.message : 'Unable to verify application roles.');
+        setOrganizations([]);
+        setActiveOrganizationId(null);
+        sessionStorage.removeItem('axiora-active-organization');
+        setOrganizationsError(error instanceof Error ? error.message : 'Unable to verify organization memberships.');
+        setOrganizationsReady(true);
         setRolesReady(true);
       });
   }, [authenticated]);
@@ -162,19 +193,26 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     sessionStorage.removeItem('axiora-active-role');
+    sessionStorage.removeItem('axiora-active-organization');
     void keycloak.logout({ redirectUri: `${window.location.origin}/` });
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
     ready, authenticated, login, logout, ensureSession, authError,
-    rolesReady, rolesError, employeeName,
+    rolesReady, rolesError, employeeName, organizations, organizationsReady,
+    organizationsError, activeOrganizationId,
     roles, permissions, activeRole,
+    selectOrganization: (organizationId) => {
+      if (!organizations.some(({ id }) => id === organizationId)) return;
+      sessionStorage.setItem('axiora-active-organization', organizationId);
+      setActiveOrganizationId(organizationId);
+    },
     selectRole: (role) => {
       if (!roles.includes(role)) return;
       sessionStorage.setItem('axiora-active-role', role);
       setActiveRole(role);
     },
-  }), [ready, authenticated, login, logout, ensureSession, authError, rolesReady, rolesError, employeeName, roles, permissions, activeRole]);
+  }), [ready, authenticated, login, logout, ensureSession, authError, rolesReady, rolesError, employeeName, organizations, organizationsReady, organizationsError, activeOrganizationId, roles, permissions, activeRole]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

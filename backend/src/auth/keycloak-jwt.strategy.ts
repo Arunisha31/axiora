@@ -7,6 +7,7 @@ export type AuthenticatedIdentity = {
   keycloakId: string;
   email?: string;
   name?: string;
+  roles: string[];
 };
 
 @Injectable()
@@ -27,10 +28,15 @@ export class KeycloakJwtStrategy extends PassportStrategy(Strategy, 'keycloak-jw
   }
 
   validate(payload: Record<string, unknown>): AuthenticatedIdentity {
+    const realmAccess = payload.realm_access as { roles?: unknown } | undefined;
+    const roles = Array.isArray(realmAccess?.roles)
+      ? realmAccess.roles.filter((role): role is string => typeof role === 'string')
+      : [];
     return {
       keycloakId: String(payload.sub),
       email: typeof payload.email === 'string' ? payload.email : undefined,
       name: typeof payload.name === 'string' ? payload.name : undefined,
+      roles,
     };
   }
 }

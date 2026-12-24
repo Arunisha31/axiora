@@ -2,6 +2,16 @@
   "realm": "axiora",
   "enabled": true,
   "displayName": "AXIORA",
+  "roles": {
+    "realm": [
+      { "name": "ORG_ADMIN", "description": "Organization administration", "composite": false, "clientRole": false },
+      { "name": "HR", "description": "Human resource management", "composite": false, "clientRole": false },
+      { "name": "RECEPTIONIST", "description": "Patient registration and appointments", "composite": false, "clientRole": false },
+      { "name": "DOCTOR", "description": "Patient consultation and treatment", "composite": false, "clientRole": false },
+      { "name": "NURSE", "description": "Patient care and ward management", "composite": false, "clientRole": false },
+      { "name": "MANAGER", "description": "Organization operations and analytics", "composite": false, "clientRole": false }
+    ]
+  },
   "loginTheme": "axiora",
   "attributes": {
     "frontendBaseUrl": "http://localhost:5173"

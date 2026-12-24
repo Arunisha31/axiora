@@ -2,6 +2,7 @@ import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Request } from 'express';
+import { isApplicationRole, permissionsForRoles } from './rbac.js';
 
 @Controller('auth')
 export class AuthController {
@@ -9,7 +10,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  async me(@Req() request: Request & { user: { keycloakId: string; email?: string; name?: string } }) {
+  async me(@Req() request: Request & { user: { keycloakId: string; email?: string; name?: string; roles?: string[] } }) {
     const identity = request.user;
     const user = await this.prisma.user.upsert({
       where: { keycloakId: identity.keycloakId },
@@ -21,11 +22,14 @@ export class AuthController {
       update: { email: identity.email, name: identity.name },
       include: { memberships: { include: { organization: true } } },
     });
+    const roles = (identity.roles ?? []).filter(isApplicationRole);
     return {
       id: user.id,
       keycloakId: user.keycloakId,
       email: user.email,
       name: user.name,
+      roles,
+      permissions: permissionsForRoles(roles),
       organizations: user.memberships.map((membership) => membership.organization),
     };
   }

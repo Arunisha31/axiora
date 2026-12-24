@@ -8,6 +8,9 @@ import Features from './components/Features';
 import Footer from './components/Footer';
 import AboutSection from './components/AboutSection';
 import AuthLoading from './components/AuthLoading';
+import AccessDenied from './pages/AccessDenied';
+import PlaceholderDashboard from './dashboards/PlaceholderDashboard';
+import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
 
 const keycloak = new Keycloak({
@@ -26,11 +29,14 @@ type AuthContextValue = {
   organizations: Array<{ id: string; name: string }>;
   activeOrganizationId: string | null;
   selectOrganization: (id: string) => void;
+  roles: ApplicationRole[];
+  permissions: string[];
+  activeRole: ApplicationRole | null;
+  selectRole: (role: ApplicationRole) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 let sessionInitialization: Promise<boolean> | null = null;
-let sessionInitializationFailed = false;
 
 function AuthProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -38,54 +44,39 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [organizations, setOrganizations] = useState<Array<{ id: string; name: string }>>([]);
-  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(
-    sessionStorage.getItem('axiora-active-organization'),
-  );
+  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(sessionStorage.getItem('axiora-active-organization'));
+  const [roles, setRoles] = useState<ApplicationRole[]>([]);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [activeRole, setActiveRole] = useState<ApplicationRole | null>(() => {
+    const stored = sessionStorage.getItem('axiora-active-role');
+    return isApplicationRole(stored) ? stored : null;
+  });
 
   const ensureSession = useCallback(async (): Promise<boolean> => {
     if (sessionInitialization) return sessionInitialization;
-
     sessionInitialization = (async () => {
       try {
-        console.info('[AXIORA auth] Initializing Keycloak session');
-        const loggedIn = await keycloak.init({
-          onLoad: 'check-sso',
-          pkceMethod: 'S256',
-          checkLoginIframe: false,
-        });
-        console.info('[AXIORA auth] Keycloak initialization completed', { loggedIn });
+        const loggedIn = await keycloak.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false });
         setAuthenticated(loggedIn);
         setReady(true);
         setAuthError(null);
-        sessionInitializationFailed = false;
         if (loggedIn) {
-          try {
-            await keycloak.loadUserProfile();
-          } catch {
-            // Authentication can remain valid if profile loading fails.
-          }
+          try { await keycloak.loadUserProfile(); } catch { /* profile is optional */ }
         }
         return loggedIn;
       } catch {
-        console.error('[AXIORA auth] Keycloak initialization failed');
         sessionInitialization = null;
-        sessionInitializationFailed = true;
         setAuthenticated(false);
         setReady(true);
         setAuthError('Unable to initialize authentication. Check the Keycloak URL and realm configuration.');
         return false;
       }
     })();
-
     return sessionInitialization;
   }, []);
 
   useEffect(() => {
-    const publicPaths = ['/', '/organization-registration'];
-    if (!publicPaths.includes(location.pathname)) {
-      console.info('[AXIORA auth] Route requires session initialization', { pathname: location.pathname });
-      void ensureSession();
-    }
+    if (!['/', '/organization-registration'].includes(location.pathname)) void ensureSession();
   }, [ensureSession, location.pathname]);
 
   useEffect(() => {
@@ -102,58 +93,62 @@ function AuthProvider({ children }: { children: ReactNode }) {
       headers: { Authorization: `Bearer ${keycloak.token}` },
     })
       .then((response) => (response.ok ? response.json() : null))
-      .then((profile) => setOrganizations(profile?.organizations ?? []))
-      .catch(() => setOrganizations([]));
+      .then((profile) => {
+        setOrganizations(profile?.organizations ?? []);
+        setRoles(Array.isArray(profile?.roles) ? profile.roles.filter(isApplicationRole) : []);
+        setPermissions(Array.isArray(profile?.permissions) ? profile.permissions : []);
+      })
+      .catch(() => {
+        setOrganizations([]);
+        setRoles([]);
+        setPermissions([]);
+      });
   }, [authenticated]);
 
-  const login = useCallback(async (): Promise<void> => {
+  useEffect(() => {
+    if (activeRole && !roles.includes(activeRole)) {
+      sessionStorage.removeItem('axiora-active-role');
+      setActiveRole(null);
+    }
+  }, [activeRole, roles]);
+
+  const login = useCallback(async () => {
     if (!window.isSecureContext) {
-      setAuthError('Secure sign-in requires HTTPS or localhost. Open this application through HTTPS or an SSH tunnel using localhost.');
+      setAuthError('Secure sign-in requires HTTPS or localhost.');
       return;
     }
-
-    try {
-      const loggedIn = await ensureSession();
-      if (sessionInitializationFailed) return;
-      if (loggedIn) {
-        window.location.assign('/dashboard');
-        return;
-      }
-      console.info('[AXIORA auth] Starting Keycloak login');
-      await keycloak.login({ redirectUri: `${window.location.origin}/dashboard` });
-    } catch {
-      console.error('[AXIORA auth] Keycloak login failed');
-      setAuthError('Unable to start Keycloak sign-in. Please try again or contact your administrator.');
+    const loggedIn = await ensureSession();
+    if (loggedIn) {
+      window.location.assign('/dashboard');
+      return;
     }
+    await keycloak.login({ redirectUri: `${window.location.origin}/dashboard` });
   }, [ensureSession]);
 
   const logout = useCallback(() => {
-    if (!keycloak.didInitialize) {
-      window.location.assign('/');
-      return;
-    }
+    sessionStorage.removeItem('axiora-active-role');
     void keycloak.logout({ redirectUri: `${window.location.origin}/` });
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
-    ready,
-    authenticated,
-    login,
-    logout,
-    ensureSession,
-    authError,
-    organizations,
+    ready, authenticated, login, logout, ensureSession, authError, organizations,
     activeOrganizationId,
     selectOrganization: (id) => {
       sessionStorage.setItem('axiora-active-organization', id);
       setActiveOrganizationId(id);
     },
-  }), [ready, authenticated, login, logout, ensureSession, authError, organizations, activeOrganizationId]);
+    roles, permissions, activeRole,
+    selectRole: (role) => {
+      if (!roles.includes(role)) return;
+      sessionStorage.setItem('axiora-active-role', role);
+      setActiveRole(role);
+    },
+  }), [ready, authenticated, login, logout, ensureSession, authError, organizations, activeOrganizationId, roles, permissions, activeRole]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-const useAuth = () => {
+export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used within AuthProvider');
   return context;
@@ -161,19 +156,10 @@ const useAuth = () => {
 
 function PublicHomepage() {
   const navigate = useNavigate();
-  const handleLogin = () => {
-    navigate('/login');
-  };
-
   return (
     <div className="public-site">
-      <Navbar onLogin={handleLogin} />
-      <main>
-        <Hero />
-        <Highlights />
-        <Features />
-        <AboutSection />
-      </main>
+      <Navbar onLogin={() => navigate('/login')} />
+      <main><Hero /><Highlights /><Features /><AboutSection /></main>
       <Footer />
     </div>
   );
@@ -184,45 +170,33 @@ function LoginPage() {
   const navigate = useNavigate();
   const loginStarted = useRef(false);
   useEffect(() => {
-    if (!window.isSecureContext) return;
-    if (auth.ready && !auth.authenticated && !loginStarted.current) {
+    if (window.isSecureContext && auth.ready && !auth.authenticated && !loginStarted.current) {
       loginStarted.current = true;
       void auth.login();
     }
   }, [auth.ready, auth.authenticated, auth.login]);
-
-  if (!window.isSecureContext) {
-    return (
-      <main className="auth-card">
-        <h1>Secure sign-in required</h1>
-        <p>Open AXIORA through HTTPS or localhost to use Keycloak sign-in with PKCE.</p>
-        <button type="button" onClick={() => navigate('/')}>Return home</button>
-      </main>
-    );
-  }
+  if (!window.isSecureContext) return <main className="auth-card"><h1>Secure sign-in required</h1><button onClick={() => navigate('/')}>Return home</button></main>;
   if (auth.ready && auth.authenticated) return <Navigate to="/dashboard" replace />;
-  if (auth.authError) {
-    return (
-      <main className="auth-card">
-        <h1>Sign-in unavailable</h1>
-        <p>{auth.authError}</p>
-        <button type="button" onClick={() => navigate('/')}>Return home</button>
-      </main>
-    );
-  }
+  if (auth.authError) return <main className="auth-card"><h1>Sign-in unavailable</h1><p>{auth.authError}</p></main>;
   return <AuthLoading />;
 }
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const location = useLocation();
-  useEffect(() => {
-    void auth.ensureSession();
-  }, [auth.ensureSession]);
+  useEffect(() => { void auth.ensureSession(); }, [auth.ensureSession]);
   if (!auth.ready) return <main className="page-state">Loading session...</main>;
   if (!auth.authenticated) return <Navigate to="/login" replace state={{ from: location }} />;
   if (!auth.activeOrganizationId) return <Navigate to="/organizations" replace />;
   return children;
+}
+
+function RoleGuard({ role, children }: { role: ApplicationRole; children: ReactNode }) {
+  const auth = useAuth();
+  if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
+  if (!auth.roles.includes(role)) return <Navigate to="/access-denied" replace />;
+  if (auth.activeRole !== role) return <Navigate to="/dashboard" replace />;
+  return <ProtectedRoute>{children}</ProtectedRoute>;
 }
 
 function OrganizationSelectionPage() {
@@ -231,41 +205,62 @@ function OrganizationSelectionPage() {
   return (
     <main className="auth-card">
       <h1>Select organization</h1>
-      {auth.organizations.length === 0 && <p>No organization memberships are available.</p>}
+      {auth.organizations.length === 0 && <p>No verified organization memberships are available.</p>}
       {auth.organizations.map((organization) => (
-        <button key={organization.id} onClick={() => auth.selectOrganization(organization.id)}>
-          {organization.name}
-        </button>
+        <button key={organization.id} onClick={() => auth.selectOrganization(organization.id)}>{organization.name}</button>
       ))}
     </main>
   );
 }
 
-function Dashboard() {
+function RoleSelectionPage() {
   const auth = useAuth();
+  if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
+  if (auth.roles.length === 1) return <Navigate to={ROLE_DASHBOARD_PATH[auth.roles[0]]} replace />;
   return (
-    <main className="dashboard">
-      <h1>AXIORA Dashboard</h1>
-      <p>Active organization: {auth.activeOrganizationId}</p>
-      <button onClick={auth.logout}>Sign out</button>
+    <main className="auth-card">
+      <h1>Select dashboard role</h1>
+      <p>Choose one assigned role for this session. Elevation is not automatic.</p>
+      {auth.roles.map((role) => (
+        <button key={role} onClick={() => auth.selectRole(role)}>{ROLE_LABELS[role]}</button>
+      ))}
     </main>
   );
+}
+
+function DashboardRouter() {
+  const auth = useAuth();
+  useEffect(() => {
+    if (auth.roles.length === 1 && auth.activeRole !== auth.roles[0]) {
+      auth.selectRole(auth.roles[0]);
+    }
+  }, [auth.roles, auth.activeRole, auth.selectRole]);
+  if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
+  if (auth.roles.length === 1) {
+    if (auth.activeRole !== auth.roles[0]) return <main className="page-state">Selecting assigned role...</main>;
+    return <Navigate to={ROLE_DASHBOARD_PATH[auth.roles[0]]} replace />;
+  }
+  if (!auth.activeRole) return <RoleSelectionPage />;
+  if (!auth.roles.includes(auth.activeRole)) return <Navigate to="/access-denied" replace />;
+  return <Navigate to={ROLE_DASHBOARD_PATH[auth.activeRole]} replace />;
 }
 
 function OrganizationRegistrationPage() {
   return (
     <main className="registration-status">
       <a className="registration-status-brand" href="/">AXIORA</a>
-      <section>
-        <span className="registration-status-icon" aria-hidden="true">i</span>
-        <h1>Organization registration is not available yet</h1>
-        <p>
-          AXIORA's organization onboarding workflow is not implemented in this project.
-          Please do not submit organization details here.
-        </p>
-        <a className="button button-primary" href="/">Return home</a>
-      </section>
+      <section><h1>Organization registration is not available yet</h1><p>AXIORA organization onboarding is not implemented in this project.</p><a className="button button-primary" href="/">Return home</a></section>
     </main>
+  );
+}
+
+function DashboardShell({ role }: { role: ApplicationRole }) {
+  const auth = useAuth();
+  return (
+    <>
+      <PlaceholderDashboard title={`${ROLE_LABELS[role]} Dashboard`} />
+      <main className="dashboard"><button onClick={auth.logout}>Sign out</button></main>
+    </>
   );
 }
 
@@ -278,7 +273,14 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/organization-registration" element={<OrganizationRegistrationPage />} />
           <Route path="/organizations" element={<OrganizationSelectionPage />} />
-          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/access-denied" element={<AccessDenied />} />
+          <Route path="/dashboard" element={<ProtectedRoute><DashboardRouter /></ProtectedRoute>} />
+          <Route path="/dashboard/admin" element={<RoleGuard role="ORG_ADMIN"><DashboardShell role="ORG_ADMIN" /></RoleGuard>} />
+          <Route path="/dashboard/hr" element={<RoleGuard role="HR"><DashboardShell role="HR" /></RoleGuard>} />
+          <Route path="/dashboard/receptionist" element={<RoleGuard role="RECEPTIONIST"><DashboardShell role="RECEPTIONIST" /></RoleGuard>} />
+          <Route path="/dashboard/doctor" element={<RoleGuard role="DOCTOR"><DashboardShell role="DOCTOR" /></RoleGuard>} />
+          <Route path="/dashboard/nurse" element={<RoleGuard role="NURSE"><DashboardShell role="NURSE" /></RoleGuard>} />
+          <Route path="/dashboard/manager" element={<RoleGuard role="MANAGER"><DashboardShell role="MANAGER" /></RoleGuard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

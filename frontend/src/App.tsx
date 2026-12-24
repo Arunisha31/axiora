@@ -14,11 +14,12 @@ import PlaceholderDashboard from './dashboards/PlaceholderDashboard';
 import DashboardLayout from './layouts/DashboardLayout';
 import PermissionGuard from './guards/PermissionGuard';
 import ModulePlaceholder from './components/dashboard/ModulePlaceholder';
+import HROverview from './modules/hr/pages/HROverview';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
 
-const keycloak = new Keycloak({
+export const keycloak = new Keycloak({
   url: import.meta.env.VITE_KEYCLOAK_URL ?? 'http://localhost:8080',
   realm: import.meta.env.VITE_KEYCLOAK_REALM ?? 'axiora',
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID ?? 'axiora-frontend',
@@ -124,6 +125,11 @@ function AuthProvider({ children }: { children: ReactNode }) {
         setRoles(Array.isArray(profile?.roles) ? profile.roles.filter(isApplicationRole) : []);
         setPermissions(Array.isArray(profile?.permissions) ? profile.permissions : []);
         setEmployeeName(typeof profile?.name === 'string' ? profile.name : null);
+        if (!sessionStorage.getItem('axiora-active-organization') &&
+          Array.isArray(profile?.organizations) && profile.organizations.length === 1 &&
+          typeof profile.organizations[0]?.id === 'string') {
+          sessionStorage.setItem('axiora-active-organization', profile.organizations[0].id);
+        }
         setRolesReady(true);
       })
       .catch((error) => {
@@ -277,7 +283,7 @@ function DashboardShell({ role }: { role: ApplicationRole }) {
   const isBase = location.pathname === base;
   return (
     <DashboardLayout role={role} permissions={auth.permissions} employeeName={auth.employeeName ?? undefined} onLogout={auth.logout}>
-      {isBase ? <PlaceholderDashboard title={`${ROLE_LABELS[role]} Dashboard`} /> : <ModulePlaceholder role={role} />}
+      {isBase && role === 'HR' ? <HROverview /> : isBase ? <PlaceholderDashboard title={`${ROLE_LABELS[role]} Dashboard`} /> : <ModulePlaceholder role={role} />}
     </DashboardLayout>
   );
 }

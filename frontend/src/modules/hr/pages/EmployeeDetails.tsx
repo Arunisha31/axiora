@@ -58,7 +58,9 @@ export default function EmployeeDetails({ employeeId }: { employeeId: string }) 
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [employeeId]);
 
   const locationToast = (location.state as { toast?: string } | null)?.toast;
@@ -76,9 +78,15 @@ export default function EmployeeDetails({ employeeId }: { employeeId: string }) 
     try {
       const token = await accessToken();
       setEmployee(await updateEmployeeStatus(token, employee.id, status));
-      setToast({ type: 'success', message: `Employee ${deactivate ? 'deactivated' : 'reactivated'}.` });
+      setToast({
+        type: 'success',
+        message: `Employee ${deactivate ? 'deactivated' : 'reactivated'}.`,
+      });
     } catch (statusError) {
-      setToast({ type: 'error', message: statusError instanceof Error ? statusError.message : 'Unable to update employee status.' });
+      setToast({
+        type: 'error',
+        message: statusError instanceof Error ? statusError.message : 'Unable to update employee status.',
+      });
     }
   };
 
@@ -92,38 +100,90 @@ export default function EmployeeDetails({ employeeId }: { employeeId: string }) 
       <div className="dashboard-welcome employee-page-heading">
         <div>
           <span>Employee profile</span>
-          <h2>{employee.firstName} {employee.lastName}</h2>
-          <p>{employee.employeeCode} · {employee.designation}</p>
+          <h2>
+            {employee.firstName} {employee.lastName}
+          </h2>
+          <p>
+            {employee.employeeCode} · {employee.designation}
+          </p>
         </div>
         <div className="employee-page-actions">
-          <Link className="employee-secondary-button" to={`/dashboard/hr/employees/${employee.id}/attendance`}>Attendance history</Link>
-          <Link className="employee-secondary-button" to={`/dashboard/hr/employees/${employee.id}/leaves`}>Leave history</Link>
+          <Link className="employee-secondary-button" to={`/dashboard/hr/employees/${employee.id}/attendance`}>
+            Attendance history
+          </Link>
+          <Link className="employee-secondary-button" to={`/dashboard/hr/employees/${employee.id}/leaves`}>
+            Leave history
+          </Link>
+          <Link className="employee-secondary-button" to={`/dashboard/hr/employees/${employee.id}/shifts`}>
+            Shift history
+          </Link>
           <button className="employee-secondary-button" type="button" onClick={() => void changeStatus()}>
             {employee.employmentStatus === 'INACTIVE' ? 'Reactivate' : 'Deactivate'}
           </button>
-          <Link className="employee-primary-button" to={`/dashboard/hr/employees/${employee.id}/edit`}>Edit employee</Link>
+          <Link className="employee-primary-button" to={`/dashboard/hr/employees/${employee.id}/edit`}>
+            Edit employee
+          </Link>
         </div>
       </div>
       <div className="employee-profile-grid">
         <article className="dashboard-card employee-profile-card">
-          <header><h3>Personal information</h3></header>
+          <header>
+            <h3>Personal information</h3>
+          </header>
           <dl>
-            <div><dt>Employee ID</dt><dd>{employee.employeeCode}</dd></div>
-            <div><dt>Email</dt><dd>{employee.email}</dd></div>
-            <div><dt>Phone</dt><dd>{employee.phone || 'Not provided'}</dd></div>
-            <div><dt>Date of birth</dt><dd>{displayDate(employee.dateOfBirth)}</dd></div>
-            <div><dt>Gender</dt><dd>{employee.gender || 'Not provided'}</dd></div>
-            <div><dt>Address</dt><dd>{employee.address || 'Not provided'}</dd></div>
+            <div>
+              <dt>Employee ID</dt>
+              <dd>{employee.employeeCode}</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd>{employee.email}</dd>
+            </div>
+            <div>
+              <dt>Phone</dt>
+              <dd>{employee.phone || 'Not provided'}</dd>
+            </div>
+            <div>
+              <dt>Date of birth</dt>
+              <dd>{displayDate(employee.dateOfBirth)}</dd>
+            </div>
+            <div>
+              <dt>Gender</dt>
+              <dd>{employee.gender || 'Not provided'}</dd>
+            </div>
+            <div>
+              <dt>Address</dt>
+              <dd>{employee.address || 'Not provided'}</dd>
+            </div>
           </dl>
         </article>
         <article className="dashboard-card employee-profile-card">
-          <header><h3>Employment information</h3></header>
+          <header>
+            <h3>Employment information</h3>
+          </header>
           <dl>
-            <div><dt>Department</dt><dd>{employee.department.name}</dd></div>
-            <div><dt>Designation</dt><dd>{employee.designation}</dd></div>
-            <div><dt>Employment type</dt><dd>{employee.employmentType.replace('_', ' ')}</dd></div>
-            <div><dt>Joining date</dt><dd>{displayDate(employee.joiningDate)}</dd></div>
-            <div><dt>Employment status</dt><dd><EmployeeStatusBadge status={employee.employmentStatus} /></dd></div>
+            <div>
+              <dt>Department</dt>
+              <dd>{employee.department.name}</dd>
+            </div>
+            <div>
+              <dt>Designation</dt>
+              <dd>{employee.designation}</dd>
+            </div>
+            <div>
+              <dt>Employment type</dt>
+              <dd>{employee.employmentType.replace('_', ' ')}</dd>
+            </div>
+            <div>
+              <dt>Joining date</dt>
+              <dd>{displayDate(employee.joiningDate)}</dd>
+            </div>
+            <div>
+              <dt>Employment status</dt>
+              <dd>
+                <EmployeeStatusBadge status={employee.employmentStatus} />
+              </dd>
+            </div>
           </dl>
         </article>
       </div>

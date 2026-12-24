@@ -20,6 +20,11 @@ model Organization {
   leaveRequests                  LeaveRequest[]
   leaveBalanceTransactions       LeaveBalanceTransaction[]
   leaveAttendanceReconciliations LeaveAttendanceReconciliation[]
+  shifts                         Shift[]
+  shiftAssignments               ShiftAssignment[]
+  shiftSchedules                 ShiftSchedule[]
+  shiftRotations                 ShiftRotation[]
+  shiftRotationMembers           ShiftRotationMember[]
 }
 
 model User {
@@ -87,20 +92,55 @@ enum LeaveAttendanceReconciliationStatus {
   CANCELLED
 }
 
+enum ShiftPeriod {
+  MORNING
+  EVENING
+  NIGHT
+  GENERAL
+}
+
+enum ShiftScheduleStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum ShiftAssignmentStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum ShiftRotationStatus {
+  DRAFT
+  GENERATED
+  CANCELLED
+}
+
+enum LeaveCalculationMethod {
+  CALENDAR_DAYS
+  SHIFT_WORKING_DAYS
+}
+
 model Department {
-  id             String         @id @default(uuid())
-  organizationId String
-  name           String
-  code           String
-  description    String?
-  isActive       Boolean        @default(true)
-  headEmployeeId String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employees      Employee[]
-  headEmployee   Employee?      @relation("DepartmentHead", fields: [headEmployeeId], references: [id], onDelete: SetNull)
-  leaveRequests  LeaveRequest[]
+  id                   String                @id @default(uuid())
+  organizationId       String
+  name                 String
+  code                 String
+  description          String?
+  isActive             Boolean               @default(true)
+  headEmployeeId       String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees            Employee[]
+  headEmployee         Employee?             @relation("DepartmentHead", fields: [headEmployeeId], references: [id], onDelete: SetNull)
+  leaveRequests        LeaveRequest[]
+  shiftAssignments     ShiftAssignment[]
+  shiftSchedules       ShiftSchedule[]
+  shiftRotationMembers ShiftRotationMember[]
 
   @@unique([organizationId, code])
   @@unique([organizationId, name])
@@ -135,6 +175,9 @@ model Employee {
   leaveBalances            LeaveBalance[]
   leaveRequests            LeaveRequest[]
   leaveBalanceTransactions LeaveBalanceTransaction[]
+  shiftAssignments         ShiftAssignment[]
+  shiftSchedules           ShiftSchedule[]
+  shiftRotationMembers     ShiftRotationMember[]
   user                     User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, employeeCode])
@@ -167,30 +210,37 @@ model AuditEvent {
 }
 
 model Attendance {
-  id              String                          @id @default(uuid())
-  organizationId  String
-  employeeId      String
-  attendanceDate  DateTime                        @db.Date
-  checkInAt       DateTime?                       @db.Timestamptz(3)
-  checkOutAt      DateTime?                       @db.Timestamptz(3)
-  workingMinutes  Int?
-  status          AttendanceStatus
-  remarks         String?
-  createdBy       String
-  updatedBy       String
-  createdAt       DateTime                        @default(now())
-  updatedAt       DateTime                        @updatedAt
-  leaveRequestId  String?
-  organization    Organization                    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employee        Employee                        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-  leaveRequest    LeaveRequest?                   @relation(fields: [leaveRequestId], references: [id], onDelete: SetNull)
-  reconciliations LeaveAttendanceReconciliation[]
+  id                     String                          @id @default(uuid())
+  organizationId         String
+  employeeId             String
+  attendanceDate         DateTime                        @db.Date
+  checkInAt              DateTime?                       @db.Timestamptz(3)
+  checkOutAt             DateTime?                       @db.Timestamptz(3)
+  workingMinutes         Int?
+  status                 AttendanceStatus
+  remarks                String?
+  createdBy              String
+  updatedBy              String
+  createdAt              DateTime                        @default(now())
+  updatedAt              DateTime                        @updatedAt
+  leaveRequestId         String?
+  shiftScheduleId        String?
+  lateMinutes            Int?
+  earlyDepartureMinutes  Int?
+  expectedWorkingMinutes Int?
+  manuallyCorrected      Boolean                         @default(false)
+  organization           Organization                    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee               Employee                        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveRequest           LeaveRequest?                   @relation(fields: [leaveRequestId], references: [id], onDelete: SetNull)
+  shiftSchedule          ShiftSchedule?                  @relation(fields: [shiftScheduleId], references: [id], onDelete: SetNull)
+  reconciliations        LeaveAttendanceReconciliation[]
 
   @@unique([organizationId, employeeId, attendanceDate])
   @@index([organizationId, attendanceDate, status])
   @@index([leaveRequestId])
   @@index([checkInAt])
   @@index([checkOutAt])
+  @@index([shiftScheduleId])
 }
 
 model LeaveType {
@@ -248,6 +298,7 @@ model LeaveRequest {
   startDate           DateTime                        @db.Date
   endDate             DateTime                        @db.Date
   requestedDays       Decimal                         @db.Decimal(7, 2)
+  calculationMethod   LeaveCalculationMethod          @default(CALENDAR_DAYS)
   isPaid              Boolean                         @default(false)
   isHalfDay           Boolean                         @default(false)
   halfDaySession      LeaveHalfDaySession?
@@ -273,11 +324,22 @@ model LeaveRequest {
   balanceTransactions LeaveBalanceTransaction[]
   attendanceRecords   Attendance[]
   reconciliations     LeaveAttendanceReconciliation[]
+  yearAllocations     LeaveRequestYearAllocation[]
 
   @@index([organizationId, status, startDate])
   @@index([organizationId, employeeId, startDate, endDate])
   @@index([organizationId, leaveTypeId, startDate])
   @@index([organizationId, departmentId, startDate])
+}
+
+model LeaveRequestYearAllocation {
+  id             String       @id @default(uuid())
+  leaveRequestId String
+  year           Int
+  requestedDays  Decimal      @db.Decimal(7, 2)
+  leaveRequest   LeaveRequest @relation(fields: [leaveRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([leaveRequestId, year])
 }
 
 model LeaveBalanceTransaction {
@@ -322,4 +384,163 @@ model LeaveAttendanceReconciliation {
   @@unique([leaveRequestId, attendanceDate])
   @@index([organizationId, status, attendanceDate])
   @@index([attendanceId])
+}
+
+model Shift {
+  id                         String                 @id @default(uuid())
+  organizationId             String
+  name                       String
+  code                       String
+  version                    Int                    @default(1)
+  period                     ShiftPeriod            @default(GENERAL)
+  description                String?
+  startTime                  String
+  endTime                    String
+  breakMinutes               Int                    @default(0)
+  expectedWorkingMinutes     Int
+  lateGraceMinutes           Int                    @default(0)
+  earlyDepartureGraceMinutes Int                    @default(0)
+  minimumHalfDayMinutes      Int
+  isOvernight                Boolean                @default(false)
+  color                      String                 @default("#18a7ae")
+  isActive                   Boolean                @default(true)
+  isLatest                   Boolean                @default(true)
+  createdBy                  String
+  updatedBy                  String
+  createdAt                  DateTime               @default(now())
+  updatedAt                  DateTime               @updatedAt
+  organization               Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignments                ShiftAssignment[]
+  schedules                  ShiftSchedule[]
+  rotationPatterns           ShiftRotationPattern[]
+
+  @@unique([organizationId, code, version])
+  @@index([organizationId, isLatest, isActive])
+  @@index([organizationId, period, isActive])
+}
+
+model ShiftAssignment {
+  id                     String                @id @default(uuid())
+  organizationId         String
+  employeeId             String
+  departmentId           String
+  shiftId                String
+  rotationId             String?
+  replacesAssignmentId   String?
+  startDate              DateTime              @db.Date
+  endDate                DateTime              @db.Date
+  workingDays            Int[]                 @default([1, 2, 3, 4, 5, 6])
+  weeklyOffDays          Int[]                 @default([0])
+  status                 ShiftAssignmentStatus @default(DRAFT)
+  remarks                String?
+  changeReason           String?
+  createdBy              String
+  updatedBy              String
+  publishedBy            String?
+  publishedAt            DateTime?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  organization           Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee               Employee              @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  department             Department            @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  shift                  Shift                 @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  rotation               ShiftRotation?        @relation(fields: [rotationId], references: [id], onDelete: SetNull)
+  replacedAssignment     ShiftAssignment?      @relation("ShiftAssignmentReplacement", fields: [replacesAssignmentId], references: [id], onDelete: SetNull)
+  replacementAssignments ShiftAssignment[]     @relation("ShiftAssignmentReplacement")
+  schedules              ShiftSchedule[]
+
+  @@index([organizationId, employeeId, startDate, endDate, status])
+  @@index([organizationId, departmentId, startDate, status])
+  @@index([shiftId, status])
+  @@index([rotationId])
+  @@index([replacesAssignmentId])
+}
+
+model ShiftSchedule {
+  id                         String              @id @default(uuid())
+  organizationId             String
+  assignmentId               String
+  employeeId                 String
+  departmentId               String
+  shiftId                    String
+  shiftDate                  DateTime            @db.Date
+  shiftName                  String
+  shiftCode                  String
+  period                     ShiftPeriod
+  startTime                  String
+  endTime                    String
+  breakMinutes               Int
+  expectedWorkingMinutes     Int
+  lateGraceMinutes           Int
+  earlyDepartureGraceMinutes Int
+  minimumHalfDayMinutes      Int
+  isOvernight                Boolean
+  isWeeklyOff                Boolean             @default(false)
+  status                     ShiftScheduleStatus @default(DRAFT)
+  leaveConflictReason        String?
+  leaveConflictResolvedBy    String?
+  publishedBy                String?
+  publishedAt                DateTime?
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
+  organization               Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignment                 ShiftAssignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  employee                   Employee            @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  department                 Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  shift                      Shift               @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  attendanceRecords          Attendance[]
+
+  @@unique([assignmentId, shiftDate])
+  @@index([organizationId, employeeId, shiftDate, status])
+  @@index([organizationId, departmentId, shiftDate, status])
+  @@index([organizationId, shiftId, shiftDate, status])
+}
+
+model ShiftRotation {
+  id             String                 @id @default(uuid())
+  organizationId String
+  name           String
+  startDate      DateTime               @db.Date
+  endDate        DateTime               @db.Date
+  workingDays    Int[]                  @default([1, 2, 3, 4, 5, 6])
+  weeklyOffDays  Int[]                  @default([0])
+  status         ShiftRotationStatus    @default(DRAFT)
+  createdBy      String
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  patterns       ShiftRotationPattern[]
+  members        ShiftRotationMember[]
+  assignments    ShiftAssignment[]
+
+  @@index([organizationId, status, startDate])
+}
+
+model ShiftRotationPattern {
+  id           String        @id @default(uuid())
+  rotationId   String
+  shiftId      String
+  sequence     Int
+  durationDays Int
+  rotation     ShiftRotation @relation(fields: [rotationId], references: [id], onDelete: Cascade)
+  shift        Shift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@unique([rotationId, sequence])
+  @@index([shiftId])
+}
+
+model ShiftRotationMember {
+  id             String        @id @default(uuid())
+  organizationId String
+  rotationId     String
+  employeeId     String
+  departmentId   String
+  rotation       ShiftRotation @relation(fields: [rotationId], references: [id], onDelete: Cascade)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  department     Department    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@unique([rotationId, employeeId])
+  @@index([organizationId, employeeId])
+  @@index([organizationId, departmentId])
 }

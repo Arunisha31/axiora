@@ -1,36 +1,10 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { AttendanceStatus, EmploymentStatus, LeaveAttendanceReconciliationStatus, LeaveBalanceTransactionType, LeaveHalfDaySession, LeaveRequestStatus, Prisma } from '@prisma/client';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { AttendanceStatus, EmploymentStatus, LeaveAttendanceReconciliationStatus, LeaveBalanceTransactionType, LeaveCalculationMethod, LeaveHalfDaySession, LeaveRequestStatus, Prisma, ShiftScheduleStatus } from '@prisma/client';
 import type { AuthenticatedIdentity } from '../auth/keycloak-jwt.strategy.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  addCalendarDays,
-  attendanceTimeZone,
-  dateKeyFromDatabaseDate,
-  dateKeyIsAfter,
-  parseDateKey,
-  todayInTimeZone,
-} from './attendance-time.js';
+import { addCalendarDays, attendanceTimeZone, dateKeyFromDatabaseDate, dateKeyIsAfter, parseDateKey, todayInTimeZone } from './attendance-time.js';
 import { HrOrganizationService } from './hr-organization.service.js';
-import type {
-  ApproveLeaveDto,
-  CancelLeaveDto,
-  CreateLeaveRequestDto,
-  CreateLeaveTypeDto,
-  LeaveAttendanceResolutionDto,
-  LeaveBalanceAdjustDto,
-  LeaveBalanceInitializeDto,
-  LeaveBalanceListQueryDto,
-  LeaveCalendarQueryDto,
-  LeaveRequestListQueryDto,
-  LeaveTypeListQueryDto,
-  RejectLeaveDto,
-  UpdateLeaveTypeDto,
-} from './leave.dto.js';
+import type { ApproveLeaveDto, CancelLeaveDto, CreateLeaveRequestDto, CreateLeaveTypeDto, LeaveAttendanceResolutionDto, LeaveBalanceAdjustDto, LeaveBalanceInitializeDto, LeaveBalanceListQueryDto, LeaveCalendarQueryDto, LeaveRequestListQueryDto, LeaveTypeListQueryDto, RejectLeaveDto, UpdateLeaveTypeDto } from './leave.dto.js';
 
 const requestInclude = {
   employee: {
@@ -61,6 +35,7 @@ const requestInclude = {
       },
     },
   },
+  yearAllocations: { orderBy: { year: 'asc' as const } },
 } satisfies Prisma.LeaveRequestInclude;
 
 const balanceInclude = {
@@ -82,12 +57,7 @@ const balanceInclude = {
 
 const eligibleEmploymentStatuses: EmploymentStatus[] = ['ACTIVE', 'ON_LEAVE'];
 const activeRequestStatuses: LeaveRequestStatus[] = ['PENDING', 'APPROVED'];
-const reconciliationDoneStatuses: LeaveAttendanceReconciliationStatus[] = [
-  'RECONCILED',
-  'RESOLVED_KEEP_EXISTING',
-  'RESOLVED_AS_LEAVE',
-  'CANCELLED',
-];
+const reconciliationDoneStatuses: LeaveAttendanceReconciliationStatus[] = ['RECONCILED', 'RESOLVED_KEEP_EXISTING', 'RESOLVED_AS_LEAVE', 'CANCELLED'];
 const systemActor = 'system:leave-reconciliation';
 
 function isPrismaError(error: unknown, code: string): boolean {
@@ -98,16 +68,8 @@ function decimal(value: Prisma.Decimal | number | string): Prisma.Decimal {
   return new Prisma.Decimal(value);
 }
 
-function availableDays(balance: {
-  allocatedDays: Prisma.Decimal;
-  carriedForwardDays: Prisma.Decimal;
-  usedDays: Prisma.Decimal;
-  pendingDays: Prisma.Decimal;
-}): Prisma.Decimal {
-  return balance.allocatedDays
-    .plus(balance.carriedForwardDays)
-    .minus(balance.usedDays)
-    .minus(balance.pendingDays);
+function availableDays(balance: { allocatedDays: Prisma.Decimal; carriedForwardDays: Prisma.Decimal; usedDays: Prisma.Decimal; pendingDays: Prisma.Decimal }): Prisma.Decimal {
+  return balance.allocatedDays.plus(balance.carriedForwardDays).minus(balance.usedDays).minus(balance.pendingDays);
 }
 
 function normalizedText(value?: string | null): string | null {
@@ -116,9 +78,7 @@ function normalizedText(value?: string | null): string | null {
 
 function monthRange(year: number, month: number): { first: string; last: string } {
   const first = `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-01`;
-  const next = month === 12
-    ? `${year + 1}-01-01`
-    : `${year}-${(month + 1).toString().padStart(2, '0')}-01`;
+  const next = month === 12 ? `${year + 1}-01-01` : `${year}-${(month + 1).toString().padStart(2, '0')}-01`;
   const nextDate = parseDateKey(next);
   nextDate.setUTCDate(nextDate.getUTCDate() - 1);
   return { first, last: dateKeyFromDatabaseDate(nextDate) };
@@ -149,12 +109,21 @@ function requestDays(startDate: string, endDate: string, isHalfDay: boolean): Pr
   return decimal(dateKeysBetween(startDate, endDate).length);
 }
 
-function serializeBalance<T extends {
-  allocatedDays: Prisma.Decimal;
-  carriedForwardDays: Prisma.Decimal;
-  usedDays: Prisma.Decimal;
-  pendingDays: Prisma.Decimal;
-}>(balance: T) {
+function distributionForRequest(request: { startDate: Date; endDate: Date; isHalfDay: boolean; yearAllocations?: Array<{ year: number; requestedDays: Prisma.Decimal }> }): Map<number, Prisma.Decimal> {
+  if (!request.yearAllocations?.length) {
+    return requestedDaysByYear(dateKeyFromDatabaseDate(request.startDate), dateKeyFromDatabaseDate(request.endDate), request.isHalfDay);
+  }
+  return new Map(request.yearAllocations.map((allocation) => [allocation.year, allocation.requestedDays]));
+}
+
+function serializeBalance<
+  T extends {
+    allocatedDays: Prisma.Decimal;
+    carriedForwardDays: Prisma.Decimal;
+    usedDays: Prisma.Decimal;
+    pendingDays: Prisma.Decimal;
+  },
+>(balance: T) {
   return {
     ...balance,
     allocatedDays: balance.allocatedDays.toFixed(2),
@@ -215,7 +184,9 @@ export class LeaveService {
 
   async updateType(id: string, input: UpdateLeaveTypeDto) {
     const organizationId = await this.organization.getOrganizationId();
-    const existing = await this.prisma.leaveType.findFirst({ where: { id, organizationId } });
+    const existing = await this.prisma.leaveType.findFirst({
+      where: { id, organizationId },
+    });
     if (!existing) throw new NotFoundException('Leave type not found.');
     const allowCarryForward = input.allowCarryForward ?? existing.allowCarryForward;
     const maxCarryForwardDays = input.maxCarryForwardDays ?? Number(existing.maxCarryForwardDays);
@@ -228,15 +199,11 @@ export class LeaveService {
           ...(input.code !== undefined ? { code: input.code.trim().toUpperCase() } : {}),
           ...(input.description !== undefined ? { description: normalizedText(input.description) } : {}),
           ...(input.color !== undefined ? { color: input.color } : {}),
-          ...(input.annualAllocationDays !== undefined
-            ? { annualAllocationDays: decimal(input.annualAllocationDays) }
-            : {}),
+          ...(input.annualAllocationDays !== undefined ? { annualAllocationDays: decimal(input.annualAllocationDays) } : {}),
           ...(input.isPaid !== undefined ? { isPaid: input.isPaid } : {}),
           ...(input.allowHalfDay !== undefined ? { allowHalfDay: input.allowHalfDay } : {}),
           ...(input.allowCarryForward !== undefined ? { allowCarryForward: input.allowCarryForward } : {}),
-          ...(input.maxCarryForwardDays !== undefined
-            ? { maxCarryForwardDays: decimal(input.maxCarryForwardDays) }
-            : {}),
+          ...(input.maxCarryForwardDays !== undefined ? { maxCarryForwardDays: decimal(input.maxCarryForwardDays) } : {}),
         },
       });
     } catch (error) {
@@ -266,21 +233,32 @@ export class LeaveService {
       year,
       ...(query.leaveTypeId ? { leaveTypeId: query.leaveTypeId } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
-      ...(query.departmentId || search ? {
-        employee: {
-          is: {
-            organizationId,
-            ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-            ...(search ? {
-              OR: [
-                { employeeCode: { contains: search, mode: 'insensitive' } },
-                { firstName: { contains: search, mode: 'insensitive' } },
-                { lastName: { contains: search, mode: 'insensitive' } },
-              ],
-            } : {}),
-          },
-        },
-      } : {}),
+      ...(query.departmentId || search
+        ? {
+            employee: {
+              is: {
+                organizationId,
+                ...(query.departmentId ? { departmentId: query.departmentId } : {}),
+                ...(search
+                  ? {
+                      OR: [
+                        {
+                          employeeCode: {
+                            contains: search,
+                            mode: 'insensitive',
+                          },
+                        },
+                        {
+                          firstName: { contains: search, mode: 'insensitive' },
+                        },
+                        { lastName: { contains: search, mode: 'insensitive' } },
+                      ],
+                    }
+                  : {}),
+              },
+            },
+          }
+        : {}),
     };
     const [balances, total] = await Promise.all([
       this.prisma.leaveBalance.findMany({
@@ -315,26 +293,24 @@ export class LeaveService {
       department: { is: { organizationId } },
     };
     return this.runTransaction(async (tx) => {
-      const [employees, leaveTypes] = await Promise.all([
-        tx.employee.findMany({ where: employeeWhere, select: { id: true } }),
-        tx.leaveType.findMany({ where: { organizationId, isActive: true } }),
-      ]);
+      const [employees, leaveTypes] = await Promise.all([tx.employee.findMany({ where: employeeWhere, select: { id: true } }), tx.leaveType.findMany({ where: { organizationId, isActive: true } })]);
       if (input.employeeIds && employees.length !== input.employeeIds.length) {
         throw new BadRequestException('Every selected employee must be eligible and belong to this organization.');
       }
-      const previousBalances = input.year > 2000 && employees.length && leaveTypes.length
-        ? await tx.leaveBalance.findMany({
-          where: {
-            organizationId,
-            year: input.year - 1,
-            employeeId: { in: employees.map((employee) => employee.id) },
-            leaveTypeId: { in: leaveTypes.map((leaveType) => leaveType.id) },
-          },
-        })
-        : [];
-      const previousByKey = new Map(
-        previousBalances.map((balance) => [`${balance.employeeId}:${balance.leaveTypeId}`, balance]),
-      );
+      const previousBalances =
+        input.year > 2000 && employees.length && leaveTypes.length
+          ? await tx.leaveBalance.findMany({
+              where: {
+                organizationId,
+                year: input.year - 1,
+                employeeId: { in: employees.map((employee) => employee.id) },
+                leaveTypeId: {
+                  in: leaveTypes.map((leaveType) => leaveType.id),
+                },
+              },
+            })
+          : [];
+      const previousByKey = new Map(previousBalances.map((balance) => [`${balance.employeeId}:${balance.leaveTypeId}`, balance]));
       let created = 0;
       let skipped = 0;
       for (const employee of employees) {
@@ -347,18 +323,16 @@ export class LeaveService {
               year: input.year,
             },
           };
-          const existing = await tx.leaveBalance.findUnique({ where: unique, select: { id: true } });
+          const existing = await tx.leaveBalance.findUnique({
+            where: unique,
+            select: { id: true },
+          });
           if (existing) {
             skipped += 1;
             continue;
           }
           const previous = previousByKey.get(`${employee.id}:${leaveType.id}`);
-          const carriedForward = leaveType.isPaid && leaveType.allowCarryForward && previous
-            ? Prisma.Decimal.min(
-              Prisma.Decimal.max(availableDays(previous), decimal(0)),
-              leaveType.maxCarryForwardDays,
-            )
-            : decimal(0);
+          const carriedForward = leaveType.isPaid && leaveType.allowCarryForward && previous ? Prisma.Decimal.min(Prisma.Decimal.max(availableDays(previous), decimal(0)), leaveType.maxCarryForwardDays) : decimal(0);
           const balance = await tx.leaveBalance.create({
             data: {
               organizationId,
@@ -396,7 +370,13 @@ export class LeaveService {
           created += 1;
         }
       }
-      return { year: input.year, created, skipped, employees: employees.length, leaveTypes: leaveTypes.length };
+      return {
+        year: input.year,
+        created,
+        skipped,
+        employees: employees.length,
+        leaveTypes: leaveTypes.length,
+      };
     });
   }
 
@@ -448,7 +428,9 @@ export class LeaveService {
           usedDays: balance.usedDays,
           pendingDays: balance.pendingDays,
         },
-        data: { [input.field]: input.direction === 'ADD' ? { increment: amount } : { decrement: amount } },
+        data: {
+          [input.field]: input.direction === 'ADD' ? { increment: amount } : { decrement: amount },
+        },
       });
       if (!updated.count) throw new ConflictException('The balance changed concurrently. Refresh and retry.');
       const signedAmount = input.direction === 'ADD' ? amount : amount.negated();
@@ -486,22 +468,24 @@ export class LeaveService {
       ...(query.departmentId ? { departmentId: query.departmentId } : {}),
       ...(query.leaveTypeId ? { leaveTypeId: query.leaveTypeId } : {}),
       ...(dateFilters ? { AND: dateFilters } : {}),
-      ...(search ? {
-        employee: {
-          is: {
-            OR: [
-              { employeeCode: { contains: search, mode: 'insensitive' } },
-              { firstName: { contains: search, mode: 'insensitive' } },
-              { lastName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
-            ],
-          },
-        },
-      } : {}),
+      ...(search
+        ? {
+            employee: {
+              is: {
+                OR: [{ employeeCode: { contains: search, mode: 'insensitive' } }, { firstName: { contains: search, mode: 'insensitive' } }, { lastName: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } }],
+              },
+            },
+          }
+        : {}),
     };
-    const orderBy: Prisma.LeaveRequestOrderByWithRelationInput[] = query.sortBy === 'employeeName'
-      ? [{ employee: { lastName: query.sortOrder } }, { employee: { firstName: query.sortOrder } }]
-      : [{ [query.sortBy === 'requestedAt' ? 'createdAt' : query.sortBy]: query.sortOrder }];
+    const orderBy: Prisma.LeaveRequestOrderByWithRelationInput[] =
+      query.sortBy === 'employeeName'
+        ? [{ employee: { lastName: query.sortOrder } }, { employee: { firstName: query.sortOrder } }]
+        : [
+            {
+              [query.sortBy === 'requestedAt' ? 'createdAt' : query.sortBy]: query.sortOrder,
+            },
+          ];
     const [data, total] = await Promise.all([
       this.prisma.leaveRequest.findMany({
         where,
@@ -513,7 +497,10 @@ export class LeaveService {
       this.prisma.leaveRequest.count({ where }),
     ]);
     return {
-      data: data.map((request) => ({ ...request, requestedDays: request.requestedDays.toFixed(2) })),
+      data: data.map((request) => ({
+        ...request,
+        requestedDays: request.requestedDays.toFixed(2),
+      })),
       pagination: {
         page: query.page,
         pageSize: query.pageSize,
@@ -555,8 +542,6 @@ export class LeaveService {
     if (!input.isHalfDay && input.halfDaySession) {
       throw new BadRequestException('A half-day session is only valid for a half-day request.');
     }
-    const days = requestDays(input.startDate, input.endDate, input.isHalfDay);
-    const distribution = requestedDaysByYear(input.startDate, input.endDate, input.isHalfDay);
     try {
       return await this.runTransaction(async (tx) => {
         const [employee, leaveType, overlapping] = await Promise.all([
@@ -594,6 +579,10 @@ export class LeaveService {
         if (overlapping) {
           throw new ConflictException('This employee already has a pending or approved leave request for an overlapping date.');
         }
+        const allocation = await this.calculateLeaveAllocation(tx, organizationId, employee.id, input.startDate, input.endDate, input.isHalfDay);
+        if (allocation.days.lte(0)) {
+          throw new BadRequestException('The selected date range contains no scheduled working days.');
+        }
         const leaveRequest = await tx.leaveRequest.create({
           data: {
             organizationId,
@@ -602,28 +591,21 @@ export class LeaveService {
             leaveTypeId: leaveType.id,
             startDate: start,
             endDate: end,
-            requestedDays: days,
+            requestedDays: allocation.days,
+            calculationMethod: allocation.method,
             isPaid: leaveType.isPaid,
             isHalfDay: input.isHalfDay,
-            halfDaySession: input.isHalfDay
-              ? input.halfDaySession as LeaveHalfDaySession
-              : null,
+            halfDaySession: input.isHalfDay ? (input.halfDaySession as LeaveHalfDaySession) : null,
             reason: input.reason.trim(),
             remarks: normalizedText(input.remarks),
             requestedBy: actor.keycloakId,
+            yearAllocations: {
+              create: [...allocation.distribution].map(([year, requestedDays]) => ({ year, requestedDays })),
+            },
           },
         });
         if (leaveType.isPaid) {
-          await this.changeReservedBalances(
-            tx,
-            organizationId,
-            employee.id,
-            leaveType.id,
-            distribution,
-            actor.keycloakId,
-            leaveRequest.id,
-            'RESERVE',
-          );
+          await this.changeReservedBalances(tx, organizationId, employee.id, leaveType.id, allocation.distribution, actor.keycloakId, leaveRequest.id, 'RESERVE');
         }
         await this.recordAudit(tx, actor.keycloakId, organizationId, 'leave.requested', {
           leaveRequestId: leaveRequest.id,
@@ -631,7 +613,7 @@ export class LeaveService {
           leaveTypeId: leaveType.id,
           startDate: input.startDate,
           endDate: input.endDate,
-          requestedDays: days.toFixed(2),
+          requestedDays: allocation.days.toFixed(2),
         });
         const result = await tx.leaveRequest.findFirstOrThrow({
           where: { id: leaveRequest.id, organizationId },
@@ -649,20 +631,7 @@ export class LeaveService {
     return this.runTransaction(async (tx) => {
       const request = await this.findPendingRequest(tx, organizationId, id);
       if (request.isPaid) {
-        await this.changeUsedBalances(
-          tx,
-          organizationId,
-          request.employeeId,
-          request.leaveTypeId,
-          requestedDaysByYear(
-            dateKeyFromDatabaseDate(request.startDate),
-            dateKeyFromDatabaseDate(request.endDate),
-            request.isHalfDay,
-          ),
-          actor.keycloakId,
-          request.id,
-          'APPROVE',
-        );
+        await this.changeUsedBalances(tx, organizationId, request.employeeId, request.leaveTypeId, distributionForRequest(request), actor.keycloakId, request.id, 'APPROVE');
       }
       const updated = await tx.leaveRequest.updateMany({
         where: { id, organizationId, status: LeaveRequestStatus.PENDING },
@@ -698,20 +667,7 @@ export class LeaveService {
     return this.runTransaction(async (tx) => {
       const request = await this.findPendingRequest(tx, organizationId, id);
       if (request.isPaid) {
-        await this.changeReservedBalances(
-          tx,
-          organizationId,
-          request.employeeId,
-          request.leaveTypeId,
-          requestedDaysByYear(
-            dateKeyFromDatabaseDate(request.startDate),
-            dateKeyFromDatabaseDate(request.endDate),
-            request.isHalfDay,
-          ),
-          actor.keycloakId,
-          request.id,
-          'RELEASE',
-        );
+        await this.changeReservedBalances(tx, organizationId, request.employeeId, request.leaveTypeId, distributionForRequest(request), actor.keycloakId, request.id, 'RELEASE');
       }
       const updated = await tx.leaveRequest.updateMany({
         where: { id, organizationId, status: LeaveRequestStatus.PENDING },
@@ -736,28 +692,15 @@ export class LeaveService {
     return this.runTransaction(async (tx) => {
       const request = await tx.leaveRequest.findFirst({
         where: { id, organizationId },
-        include: { leaveType: true },
+        include: { leaveType: true, yearAllocations: true },
       });
       if (!request) throw new NotFoundException('Leave request not found.');
       if (request.status !== LeaveRequestStatus.PENDING && request.status !== LeaveRequestStatus.APPROVED) {
         throw new ConflictException('Only pending or approved leave requests can be cancelled.');
       }
-      const distribution = requestedDaysByYear(
-        dateKeyFromDatabaseDate(request.startDate),
-        dateKeyFromDatabaseDate(request.endDate),
-        request.isHalfDay,
-      );
+      const distribution = distributionForRequest(request);
       if (request.isPaid) {
-        await this.changeBalancesForCancellation(
-          tx,
-          organizationId,
-          request.employeeId,
-          request.leaveTypeId,
-          distribution,
-          actor.keycloakId,
-          request.id,
-          request.status,
-        );
+        await this.changeBalancesForCancellation(tx, organizationId, request.employeeId, request.leaveTypeId, distribution, actor.keycloakId, request.id, request.status);
       }
       if (request.status === LeaveRequestStatus.APPROVED && !request.isHalfDay) {
         await this.reverseGeneratedAttendance(tx, organizationId, request, actor.keycloakId);
@@ -785,12 +728,7 @@ export class LeaveService {
     });
   }
 
-  async resolveAttendanceConflict(
-    id: string,
-    attendanceDate: string,
-    input: LeaveAttendanceResolutionDto,
-    actor: AuthenticatedIdentity,
-  ) {
+  async resolveAttendanceConflict(id: string, attendanceDate: string, input: LeaveAttendanceResolutionDto, actor: AuthenticatedIdentity) {
     const organizationId = await this.organization.getOrganizationId();
     const date = parseDateKey(attendanceDate);
     return this.runTransaction(async (tx) => {
@@ -799,10 +737,7 @@ export class LeaveService {
         select: { id: true, employeeId: true, status: true, isHalfDay: true },
       });
       if (!request) throw new NotFoundException('Leave request not found.');
-      if (
-        request.status !== LeaveRequestStatus.APPROVED &&
-        request.status !== LeaveRequestStatus.CANCELLED
-      ) {
+      if (request.status !== LeaveRequestStatus.APPROVED && request.status !== LeaveRequestStatus.CANCELLED) {
         throw new ConflictException('Attendance conflicts can only be resolved for approved or cancelled leave.');
       }
       const reconciliation = await tx.leaveAttendanceReconciliation.findFirst({
@@ -830,21 +765,15 @@ export class LeaveService {
         if (request.isHalfDay) throw new BadRequestException('Half-day leave does not generate attendance records.');
         const attendance = reconciliation.attendanceId
           ? await tx.attendance.findFirst({
-            where: {
-              id: reconciliation.attendanceId,
-              organizationId,
-              employeeId: request.employeeId,
-              attendanceDate: date,
-            },
-          })
+              where: {
+                id: reconciliation.attendanceId,
+                organizationId,
+                employeeId: request.employeeId,
+                attendanceDate: date,
+              },
+            })
           : null;
-        if (
-          !attendance ||
-          attendance.status !== AttendanceStatus.ON_LEAVE ||
-          attendance.checkInAt ||
-          attendance.checkOutAt ||
-          attendance.leaveRequestId
-        ) {
+        if (!attendance || attendance.status !== AttendanceStatus.ON_LEAVE || attendance.checkInAt || attendance.checkOutAt || attendance.leaveRequestId) {
           throw new ConflictException('To link this record, first correct attendance to ON_LEAVE with no time entries, then retry.');
         }
         await tx.attendance.update({
@@ -890,24 +819,20 @@ export class LeaveService {
       startDate: { lte: monthEnd },
       endDate: { gte: monthStart },
     };
-    const [
-      totalRequests,
-      pendingRequests,
-      approvedRequests,
-      rejectedRequests,
-      cancelledRequests,
-      employeesOnLeaveToday,
-      upcomingApprovedLeaveCount,
-      upcomingApprovedLeaves,
-      recentRequests,
-      departmentRows,
-      leaveTypeRows,
-    ] = await Promise.all([
+    const [totalRequests, pendingRequests, approvedRequests, rejectedRequests, cancelledRequests, employeesOnLeaveToday, upcomingApprovedLeaveCount, upcomingApprovedLeaves, recentRequests, departmentRows, leaveTypeRows] = await Promise.all([
       this.prisma.leaveRequest.count({ where: { organizationId } }),
-      this.prisma.leaveRequest.count({ where: { organizationId, status: LeaveRequestStatus.PENDING } }),
-      this.prisma.leaveRequest.count({ where: { organizationId, status: LeaveRequestStatus.APPROVED } }),
-      this.prisma.leaveRequest.count({ where: { organizationId, status: LeaveRequestStatus.REJECTED } }),
-      this.prisma.leaveRequest.count({ where: { organizationId, status: LeaveRequestStatus.CANCELLED } }),
+      this.prisma.leaveRequest.count({
+        where: { organizationId, status: LeaveRequestStatus.PENDING },
+      }),
+      this.prisma.leaveRequest.count({
+        where: { organizationId, status: LeaveRequestStatus.APPROVED },
+      }),
+      this.prisma.leaveRequest.count({
+        where: { organizationId, status: LeaveRequestStatus.REJECTED },
+      }),
+      this.prisma.leaveRequest.count({
+        where: { organizationId, status: LeaveRequestStatus.CANCELLED },
+      }),
       this.prisma.leaveRequest.findMany({
         where: {
           organizationId,
@@ -959,15 +884,15 @@ export class LeaveService {
     const [departments, leaveTypes] = await Promise.all([
       departmentIds.length
         ? this.prisma.department.findMany({
-          where: { id: { in: departmentIds }, organizationId },
-          select: { id: true, name: true },
-        })
+            where: { id: { in: departmentIds }, organizationId },
+            select: { id: true, name: true },
+          })
         : Promise.resolve([]),
       leaveTypeIds.length
         ? this.prisma.leaveType.findMany({
-          where: { id: { in: leaveTypeIds }, organizationId },
-          select: { id: true, name: true, code: true, color: true },
-        })
+            where: { id: { in: leaveTypeIds }, organizationId },
+            select: { id: true, name: true, code: true, color: true },
+          })
         : Promise.resolve([]),
     ]);
     const departmentNames = new Map(departments.map((department) => [department.id, department.name]));
@@ -992,7 +917,12 @@ export class LeaveService {
         approvedDays: row._sum.requestedDays?.toFixed(2) ?? '0.00',
       })),
       leaveTypeDistribution: leaveTypeRows.map((row) => ({
-        leaveType: leaveTypeMap.get(row.leaveTypeId) ?? { id: row.leaveTypeId, name: 'Unknown', code: '—', color: '#64748b' },
+        leaveType: leaveTypeMap.get(row.leaveTypeId) ?? {
+          id: row.leaveTypeId,
+          name: 'Unknown',
+          code: '—',
+          color: '#64748b',
+        },
         requestCount: row._count._all,
         approvedDays: row._sum.requestedDays?.toFixed(2) ?? '0.00',
       })),
@@ -1174,17 +1104,13 @@ export class LeaveService {
           continue;
         }
         try {
-          const result = await this.runTransaction((tx) =>
-            this.reconcileDateInTransaction(tx, organizationId, request, date, systemActor),
-          );
+          const result = await this.runTransaction((tx) => this.reconcileDateInTransaction(tx, organizationId, request, date, systemActor));
           if (result === 'RECONCILED') reconciled += 1;
           else if (result === 'CONFLICT') conflicts += 1;
           else skipped += 1;
         } catch (error) {
           if (!isPrismaError(error, 'P2002') && !(error instanceof ConflictException)) throw error;
-          const retry = await this.runTransaction((tx) =>
-            this.reconcileDateInTransaction(tx, organizationId, request, date, systemActor),
-          );
+          const retry = await this.runTransaction((tx) => this.reconcileDateInTransaction(tx, organizationId, request, date, systemActor));
           if (retry === 'CONFLICT') conflicts += 1;
           else if (retry === 'RECONCILED') reconciled += 1;
           else skipped += 1;
@@ -1200,9 +1126,7 @@ export class LeaveService {
     }
   }
 
-  private async runTransaction<T>(
-    work: (tx: Prisma.TransactionClient) => Promise<T>,
-  ): Promise<T> {
+  private async runTransaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     try {
       return await this.prisma.$transaction(work, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -1261,10 +1185,58 @@ export class LeaveService {
     return employee;
   }
 
+  private async calculateLeaveAllocation(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    employeeId: string,
+    startDate: string,
+    endDate: string,
+    isHalfDay: boolean,
+  ): Promise<{
+    days: Prisma.Decimal;
+    distribution: Map<number, Prisma.Decimal>;
+    method: LeaveCalculationMethod;
+  }> {
+    const dates = dateKeysBetween(startDate, endDate);
+    const schedules = await tx.shiftSchedule.findMany({
+      where: {
+        organizationId,
+        employeeId,
+        shiftDate: { gte: parseDateKey(startDate), lte: parseDateKey(endDate) },
+        status: ShiftScheduleStatus.PUBLISHED,
+      },
+      select: { shiftDate: true, isWeeklyOff: true },
+    });
+    const schedulesByDate = new Map(schedules.map((schedule) => [dateKeyFromDatabaseDate(schedule.shiftDate), schedule]));
+    if (schedulesByDate.size !== dates.length) {
+      return {
+        days: requestDays(startDate, endDate, isHalfDay),
+        distribution: requestedDaysByYear(startDate, endDate, isHalfDay),
+        method: LeaveCalculationMethod.CALENDAR_DAYS,
+      };
+    }
+    if (isHalfDay && schedulesByDate.get(startDate)?.isWeeklyOff) {
+      throw new BadRequestException('Half-day leave cannot be requested on a scheduled weekly-off day.');
+    }
+    const distribution = new Map<number, Prisma.Decimal>();
+    for (const date of dates) {
+      if (schedulesByDate.get(date)?.isWeeklyOff) continue;
+      const year = Number(date.slice(0, 4));
+      const amount = isHalfDay ? decimal('0.5') : decimal(1);
+      distribution.set(year, (distribution.get(year) ?? decimal(0)).plus(amount));
+    }
+    const days = [...distribution.values()].reduce((total, amount) => total.plus(amount), decimal(0));
+    return {
+      days,
+      distribution,
+      method: LeaveCalculationMethod.SHIFT_WORKING_DAYS,
+    };
+  }
+
   private async findPendingRequest(tx: Prisma.TransactionClient, organizationId: string, id: string) {
     const request = await tx.leaveRequest.findFirst({
       where: { id, organizationId, status: LeaveRequestStatus.PENDING },
-      include: { leaveType: true },
+      include: { leaveType: true, yearAllocations: true },
     });
     if (request) return request;
     const existing = await tx.leaveRequest.findFirst({
@@ -1275,16 +1247,7 @@ export class LeaveService {
     throw new ConflictException('Only pending leave requests can be decided.');
   }
 
-  private async changeReservedBalances(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    employeeId: string,
-    leaveTypeId: string,
-    distribution: Map<number, Prisma.Decimal>,
-    actorKeycloakId: string,
-    leaveRequestId: string,
-    action: 'RESERVE' | 'RELEASE',
-  ): Promise<void> {
+  private async changeReservedBalances(tx: Prisma.TransactionClient, organizationId: string, employeeId: string, leaveTypeId: string, distribution: Map<number, Prisma.Decimal>, actorKeycloakId: string, leaveRequestId: string, action: 'RESERVE' | 'RELEASE'): Promise<void> {
     for (const [year, amount] of distribution) {
       const balance = await tx.leaveBalance.findUnique({
         where: {
@@ -1303,15 +1266,16 @@ export class LeaveService {
         throw new ConflictException(`Insufficient paid leave balance for ${year}.`);
       }
       const changed = await tx.leaveBalance.updateMany({
-        where: action === 'RESERVE'
-          ? {
-            id: balance.id,
-            allocatedDays: balance.allocatedDays,
-            carriedForwardDays: balance.carriedForwardDays,
-            usedDays: balance.usedDays,
-            pendingDays: balance.pendingDays,
-          }
-          : { id: balance.id, pendingDays: { gte: amount } },
+        where:
+          action === 'RESERVE'
+            ? {
+                id: balance.id,
+                allocatedDays: balance.allocatedDays,
+                carriedForwardDays: balance.carriedForwardDays,
+                usedDays: balance.usedDays,
+                pendingDays: balance.pendingDays,
+              }
+            : { id: balance.id, pendingDays: { gte: amount } },
         data: {
           pendingDays: action === 'RESERVE' ? { increment: amount } : { decrement: amount },
         },
@@ -1325,9 +1289,7 @@ export class LeaveService {
           employeeId,
           balanceId: balance.id,
           leaveRequestId,
-          type: action === 'RESERVE'
-            ? LeaveBalanceTransactionType.REQUEST_RESERVED
-            : LeaveBalanceTransactionType.RESERVATION_RELEASED,
+          type: action === 'RESERVE' ? LeaveBalanceTransactionType.REQUEST_RESERVED : LeaveBalanceTransactionType.RESERVATION_RELEASED,
           amountDays: amount,
           actorKeycloakId,
         },
@@ -1335,16 +1297,7 @@ export class LeaveService {
     }
   }
 
-  private async changeUsedBalances(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    employeeId: string,
-    leaveTypeId: string,
-    distribution: Map<number, Prisma.Decimal>,
-    actorKeycloakId: string,
-    leaveRequestId: string,
-    action: 'APPROVE',
-  ): Promise<void> {
+  private async changeUsedBalances(tx: Prisma.TransactionClient, organizationId: string, employeeId: string, leaveTypeId: string, distribution: Map<number, Prisma.Decimal>, actorKeycloakId: string, leaveRequestId: string, action: 'APPROVE'): Promise<void> {
     for (const [year, amount] of distribution) {
       const balance = await tx.leaveBalance.findUnique({
         where: {
@@ -1382,16 +1335,7 @@ export class LeaveService {
     }
   }
 
-  private async changeBalancesForCancellation(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    employeeId: string,
-    leaveTypeId: string,
-    distribution: Map<number, Prisma.Decimal>,
-    actorKeycloakId: string,
-    leaveRequestId: string,
-    status: LeaveRequestStatus,
-  ): Promise<void> {
+  private async changeBalancesForCancellation(tx: Prisma.TransactionClient, organizationId: string, employeeId: string, leaveTypeId: string, distribution: Map<number, Prisma.Decimal>, actorKeycloakId: string, leaveRequestId: string, status: LeaveRequestStatus): Promise<void> {
     for (const [year, amount] of distribution) {
       const balance = await tx.leaveBalance.findUnique({
         where: {
@@ -1410,9 +1354,7 @@ export class LeaveService {
           id: balance.id,
           [isPending ? 'pendingDays' : 'usedDays']: { gte: amount },
         },
-        data: isPending
-          ? { pendingDays: { decrement: amount } }
-          : { usedDays: { decrement: amount } },
+        data: isPending ? { pendingDays: { decrement: amount } } : { usedDays: { decrement: amount } },
       });
       if (!changed.count) {
         throw new ConflictException('The leave balance was already released or used balance cannot be restored.');
@@ -1423,9 +1365,7 @@ export class LeaveService {
           employeeId,
           balanceId: balance.id,
           leaveRequestId,
-          type: isPending
-            ? LeaveBalanceTransactionType.RESERVATION_RELEASED
-            : LeaveBalanceTransactionType.LEAVE_CANCELLED,
+          type: isPending ? LeaveBalanceTransactionType.RESERVATION_RELEASED : LeaveBalanceTransactionType.LEAVE_CANCELLED,
           amountDays: amount,
           actorKeycloakId,
           metadata: { previousStatus: status },
@@ -1457,13 +1397,7 @@ export class LeaveService {
     }
   }
 
-  private async reconcileDateInTransaction(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    request: { id: string; employeeId: string },
-    dateKey: string,
-    actorKeycloakId: string,
-  ): Promise<'RECONCILED' | 'CONFLICT' | 'SKIPPED'> {
+  private async reconcileDateInTransaction(tx: Prisma.TransactionClient, organizationId: string, request: { id: string; employeeId: string }, dateKey: string, actorKeycloakId: string): Promise<'RECONCILED' | 'CONFLICT' | 'SKIPPED'> {
     const attendanceDate = parseDateKey(dateKey);
     const reconciliation = await tx.leaveAttendanceReconciliation.findUnique({
       where: {
@@ -1477,16 +1411,33 @@ export class LeaveService {
       if (reconciliation.status === LeaveAttendanceReconciliationStatus.CONFLICT) return 'CONFLICT';
       return 'SKIPPED';
     }
+    const shiftSchedule = await tx.shiftSchedule.findFirst({
+      where: {
+        organizationId,
+        employeeId: request.employeeId,
+        shiftDate: attendanceDate,
+        status: ShiftScheduleStatus.PUBLISHED,
+      },
+      select: { id: true, isWeeklyOff: true, expectedWorkingMinutes: true },
+    });
+    if (shiftSchedule?.isWeeklyOff) {
+      await tx.leaveAttendanceReconciliation.create({
+        data: {
+          organizationId,
+          leaveRequestId: request.id,
+          attendanceDate,
+          status: LeaveAttendanceReconciliationStatus.CANCELLED,
+          resolutionReason: 'Scheduled weekly-off dates do not receive leave attendance records.',
+          resolvedBy: actorKeycloakId,
+        },
+      });
+      return 'SKIPPED';
+    }
     const existing = await tx.attendance.findFirst({
       where: { organizationId, employeeId: request.employeeId, attendanceDate },
     });
     if (existing) {
-      if (
-        existing.leaveRequestId === request.id &&
-        existing.status === AttendanceStatus.ON_LEAVE &&
-        !existing.checkInAt &&
-        !existing.checkOutAt
-      ) {
+      if (existing.leaveRequestId === request.id && existing.status === AttendanceStatus.ON_LEAVE && !existing.checkInAt && !existing.checkOutAt) {
         await tx.leaveAttendanceReconciliation.create({
           data: {
             organizationId,
@@ -1520,6 +1471,8 @@ export class LeaveService {
         createdBy: actorKeycloakId,
         updatedBy: actorKeycloakId,
         leaveRequestId: request.id,
+        shiftScheduleId: shiftSchedule?.id ?? null,
+        expectedWorkingMinutes: shiftSchedule && !shiftSchedule.isWeeklyOff ? shiftSchedule.expectedWorkingMinutes : null,
       },
     });
     await tx.leaveAttendanceReconciliation.create({
@@ -1541,22 +1494,13 @@ export class LeaveService {
     return 'RECONCILED';
   }
 
-  private async reverseGeneratedAttendance(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    request: { id: string },
-    actorKeycloakId: string,
-  ): Promise<void> {
+  private async reverseGeneratedAttendance(tx: Prisma.TransactionClient, organizationId: string, request: { id: string }, actorKeycloakId: string): Promise<void> {
     const reconciliations = await tx.leaveAttendanceReconciliation.findMany({
       where: {
         organizationId,
         leaveRequestId: request.id,
         status: {
-          in: [
-            LeaveAttendanceReconciliationStatus.RECONCILED,
-            LeaveAttendanceReconciliationStatus.RESOLVED_AS_LEAVE,
-            LeaveAttendanceReconciliationStatus.CONFLICT,
-          ],
+          in: [LeaveAttendanceReconciliationStatus.RECONCILED, LeaveAttendanceReconciliationStatus.RESOLVED_AS_LEAVE, LeaveAttendanceReconciliationStatus.CONFLICT],
         },
       },
     });
@@ -1572,12 +1516,12 @@ export class LeaveService {
       }
       const attendance = reconciliation.attendanceId
         ? await tx.attendance.findFirst({
-          where: {
-            id: reconciliation.attendanceId,
-            organizationId,
-            leaveRequestId: request.id,
-          },
-        })
+            where: {
+              id: reconciliation.attendanceId,
+              organizationId,
+              leaveRequestId: request.id,
+            },
+          })
         : null;
       if (!reconciliation.attendanceCreated) {
         if (attendance?.leaveRequestId === request.id) {
@@ -1602,12 +1546,7 @@ export class LeaveService {
         });
         continue;
       }
-      if (
-        attendance &&
-        attendance.status === AttendanceStatus.ON_LEAVE &&
-        !attendance.checkInAt &&
-        !attendance.checkOutAt
-      ) {
+      if (attendance && attendance.status === AttendanceStatus.ON_LEAVE && !attendance.checkInAt && !attendance.checkOutAt) {
         await this.recordAudit(tx, actorKeycloakId, organizationId, 'leave.attendance_reversed', {
           leaveRequestId: request.id,
           attendanceId: attendance.id,
@@ -1615,7 +1554,9 @@ export class LeaveService {
           previousStatus: attendance.status,
           reason: 'Generated attendance was removed because its approved leave was cancelled.',
         });
-        await tx.attendance.delete({ where: { id: attendance.id, organizationId } });
+        await tx.attendance.delete({
+          where: { id: attendance.id, organizationId },
+        });
         await tx.leaveAttendanceReconciliation.update({
           where: { id: reconciliation.id },
           data: {
@@ -1637,11 +1578,7 @@ export class LeaveService {
     }
   }
 
-  private async getRequestInTransaction(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    id: string,
-  ) {
+  private async getRequestInTransaction(tx: Prisma.TransactionClient, organizationId: string, id: string) {
     const request = await tx.leaveRequest.findFirstOrThrow({
       where: { id, organizationId },
       include: requestInclude,
@@ -1649,13 +1586,7 @@ export class LeaveService {
     return { ...request, requestedDays: request.requestedDays.toFixed(2) };
   }
 
-  private async recordAudit(
-    tx: Prisma.TransactionClient,
-    actorKeycloakId: string,
-    organizationId: string,
-    action: string,
-    metadata: Prisma.InputJsonObject,
-  ): Promise<void> {
+  private async recordAudit(tx: Prisma.TransactionClient, actorKeycloakId: string, organizationId: string, action: string, metadata: Prisma.InputJsonObject): Promise<void> {
     const user = await tx.user.findUnique({
       where: { keycloakId: actorKeycloakId },
       select: { id: true },

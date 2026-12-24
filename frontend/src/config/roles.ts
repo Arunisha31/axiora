@@ -38,7 +38,7 @@ export const ROLE_PRIORITY: readonly ApplicationRole[] = [
 
 export const ROLE_PERMISSIONS: Record<ApplicationRole, readonly string[]> = {
   ORG_ADMIN: ['employees.accounts', 'roles.manage', 'organization.settings'],
-  HR: ['employees.manage', 'attendance.manage', 'leave.manage', 'payroll.manage'],
+  HR: ['employees.manage', 'attendance.manage', 'leave.manage', 'shift.manage', 'payroll.manage'],
   RECEPTIONIST: ['patients.register', 'appointments.manage', 'patient.queue.manage'],
   DOCTOR: ['assigned-patients.manage', 'medical-records.manage', 'prescriptions.manage', 'consultations.manage'],
   NURSE: ['assigned-patients.manage', 'vital-signs.manage', 'nursing-tasks.manage', 'ward.manage'],

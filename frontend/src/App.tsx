@@ -35,6 +35,11 @@ import LeaveCalendarPage from './modules/hr/pages/LeaveCalendarPage';
 import LeaveBalanceManagement from './modules/hr/pages/LeaveBalanceManagement';
 import LeaveTypeManagement from './modules/hr/pages/LeaveTypeManagement';
 import EmployeeLeaveHistory from './modules/hr/pages/EmployeeLeaveHistory';
+import ShiftOverview from './modules/hr/pages/ShiftOverview';
+import ShiftRoster from './modules/hr/pages/ShiftRoster';
+import ShiftTemplates from './modules/hr/pages/ShiftTemplates';
+import ShiftRotations from './modules/hr/pages/ShiftRotations';
+import EmployeeShiftHistory from './modules/hr/pages/EmployeeShiftHistory';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -83,12 +88,20 @@ function AuthProvider({ children }: { children: ReactNode }) {
     if (sessionInitialization) return sessionInitialization;
     sessionInitialization = (async () => {
       try {
-        const loggedIn = await keycloak.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false });
+        const loggedIn = await keycloak.init({
+          onLoad: 'check-sso',
+          pkceMethod: 'S256',
+          checkLoginIframe: false,
+        });
         setAuthenticated(loggedIn);
         setReady(true);
         setAuthError(null);
         if (loggedIn) {
-          try { await keycloak.loadUserProfile(); } catch { /* profile is optional */ }
+          try {
+            await keycloak.loadUserProfile();
+          } catch {
+            /* profile is optional */
+          }
         }
         return loggedIn;
       } catch {
@@ -172,7 +185,9 @@ function AuthProvider({ children }: { children: ReactNode }) {
       window.location.assign('/dashboard');
       return;
     }
-    await keycloak.login({ redirectUri: `${window.location.origin}/dashboard` });
+    await keycloak.login({
+      redirectUri: `${window.location.origin}/dashboard`,
+    });
   }, [ensureSession]);
 
   const logout = useCallback(() => {
@@ -180,16 +195,28 @@ function AuthProvider({ children }: { children: ReactNode }) {
     void keycloak.logout({ redirectUri: `${window.location.origin}/` });
   }, []);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    ready, authenticated, login, logout, ensureSession, authError,
-    rolesReady, rolesError, employeeName,
-    roles, permissions, activeRole,
-    selectRole: (role) => {
-      if (!roles.includes(role)) return;
-      sessionStorage.setItem('axiora-active-role', role);
-      setActiveRole(role);
-    },
-  }), [ready, authenticated, login, logout, ensureSession, authError, rolesReady, rolesError, employeeName, roles, permissions, activeRole]);
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      ready,
+      authenticated,
+      login,
+      logout,
+      ensureSession,
+      authError,
+      rolesReady,
+      rolesError,
+      employeeName,
+      roles,
+      permissions,
+      activeRole,
+      selectRole: (role) => {
+        if (!roles.includes(role)) return;
+        sessionStorage.setItem('axiora-active-role', role);
+        setActiveRole(role);
+      },
+    }),
+    [ready, authenticated, login, logout, ensureSession, authError, rolesReady, rolesError, employeeName, roles, permissions, activeRole],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -205,7 +232,12 @@ function PublicHomepage() {
   return (
     <div className="public-site">
       <Navbar onLogin={() => navigate('/login')} />
-      <main><Hero /><Highlights /><Features /><AboutSection /></main>
+      <main>
+        <Hero />
+        <Highlights />
+        <Features />
+        <AboutSection />
+      </main>
       <Footer />
     </div>
   );
@@ -221,16 +253,30 @@ function LoginPage() {
       void auth.login();
     }
   }, [auth.ready, auth.authenticated, auth.login]);
-  if (!window.isSecureContext) return <main className="auth-card"><h1>Secure sign-in required</h1><button onClick={() => navigate('/')}>Return home</button></main>;
+  if (!window.isSecureContext)
+    return (
+      <main className="auth-card">
+        <h1>Secure sign-in required</h1>
+        <button onClick={() => navigate('/')}>Return home</button>
+      </main>
+    );
   if (auth.ready && auth.authenticated) return <Navigate to="/dashboard" replace />;
-  if (auth.authError) return <main className="auth-card"><h1>Sign-in unavailable</h1><p>{auth.authError}</p></main>;
+  if (auth.authError)
+    return (
+      <main className="auth-card">
+        <h1>Sign-in unavailable</h1>
+        <p>{auth.authError}</p>
+      </main>
+    );
   return <AuthLoading />;
 }
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const location = useLocation();
-  useEffect(() => { void auth.ensureSession(); }, [auth.ensureSession]);
+  useEffect(() => {
+    void auth.ensureSession();
+  }, [auth.ensureSession]);
   if (!auth.ready) return <main className="page-state">Loading session...</main>;
   if (!auth.authenticated) return <Navigate to="/login" replace state={{ from: location }} />;
   return children;
@@ -254,7 +300,9 @@ function RoleSelectionPage() {
       <h1>Select dashboard role</h1>
       <p>Choose one assigned role for this session. Elevation is not automatic.</p>
       {auth.roles.map((role) => (
-        <button key={role} onClick={() => auth.selectRole(role)}>{ROLE_LABELS[role]}</button>
+        <button key={role} onClick={() => auth.selectRole(role)}>
+          {ROLE_LABELS[role]}
+        </button>
       ))}
     </main>
   );
@@ -282,8 +330,16 @@ function DashboardRouter() {
 function OrganizationRegistrationPage() {
   return (
     <main className="registration-status">
-      <a className="registration-status-brand" href="/">AXIORA</a>
-      <section><h1>Organization registration is not available yet</h1><p>AXIORA organization onboarding is not implemented in this project.</p><a className="button button-primary" href="/">Return home</a></section>
+      <a className="registration-status-brand" href="/">
+        AXIORA
+      </a>
+      <section>
+        <h1>Organization registration is not available yet</h1>
+        <p>AXIORA organization onboarding is not implemented in this project.</p>
+        <a className="button button-primary" href="/">
+          Return home
+        </a>
+      </section>
     </main>
   );
 }
@@ -292,8 +348,12 @@ function DashboardShell({ role }: { role: ApplicationRole }) {
   const auth = useAuth();
   const location = useLocation();
   const base = {
-    ORG_ADMIN: '/dashboard/admin', HR: '/dashboard/hr', RECEPTIONIST: '/dashboard/receptionist',
-    DOCTOR: '/dashboard/doctor', NURSE: '/dashboard/nurse', MANAGER: '/dashboard/manager',
+    ORG_ADMIN: '/dashboard/admin',
+    HR: '/dashboard/hr',
+    RECEPTIONIST: '/dashboard/receptionist',
+    DOCTOR: '/dashboard/doctor',
+    NURSE: '/dashboard/nurse',
+    MANAGER: '/dashboard/manager',
   }[role];
   const isBase = location.pathname === base;
   return (
@@ -307,6 +367,7 @@ function HRDashboardContent({ isBase }: { isBase: boolean }) {
   const employeeEdit = useMatch('/dashboard/hr/employees/:employeeId/edit');
   const employeeAttendance = useMatch('/dashboard/hr/employees/:employeeId/attendance');
   const employeeLeaveHistory = useMatch('/dashboard/hr/employees/:employeeId/leaves');
+  const employeeShiftHistory = useMatch('/dashboard/hr/employees/:employeeId/shifts');
   const employeeDetails = useMatch('/dashboard/hr/employees/:employeeId');
   const departmentEdit = useMatch('/dashboard/hr/departments/:departmentId/edit');
   const departmentDetails = useMatch('/dashboard/hr/departments/:departmentId');
@@ -322,6 +383,7 @@ function HRDashboardContent({ isBase }: { isBase: boolean }) {
   if (employeeEdit?.params.employeeId) return <EmployeeEdit key={employeeEdit.params.employeeId} employeeId={employeeEdit.params.employeeId} />;
   if (employeeAttendance?.params.employeeId) return <EmployeeAttendanceHistory key={employeeAttendance.params.employeeId} employeeId={employeeAttendance.params.employeeId} />;
   if (employeeLeaveHistory?.params.employeeId) return <EmployeeLeaveHistory key={employeeLeaveHistory.params.employeeId} employeeId={employeeLeaveHistory.params.employeeId} />;
+  if (employeeShiftHistory?.params.employeeId) return <EmployeeShiftHistory key={employeeShiftHistory.params.employeeId} employeeId={employeeShiftHistory.params.employeeId} />;
   if (employeeDetails?.params.employeeId) return <EmployeeDetails key={employeeDetails.params.employeeId} employeeId={employeeDetails.params.employeeId} />;
   if (location.pathname === '/dashboard/hr/departments') return <DepartmentList />;
   if (location.pathname === '/dashboard/hr/departments/add') return <DepartmentCreate />;
@@ -341,6 +403,10 @@ function HRDashboardContent({ isBase }: { isBase: boolean }) {
   if (location.pathname === '/dashboard/hr/leaves/calendar') return <LeaveCalendarPage />;
   if (location.pathname === '/dashboard/hr/leaves/balances') return <LeaveBalanceManagement />;
   if (location.pathname === '/dashboard/hr/leaves/types') return <LeaveTypeManagement />;
+  if (location.pathname === '/dashboard/hr/shifts' || location.pathname === '/dashboard/hr/shifts/overview') return <ShiftOverview />;
+  if (location.pathname === '/dashboard/hr/shifts/roster') return <ShiftRoster />;
+  if (location.pathname === '/dashboard/hr/shifts/templates') return <ShiftTemplates />;
+  if (location.pathname === '/dashboard/hr/shifts/rotations') return <ShiftRotations />;
   if (leaveDetails?.params.leaveId && !['overview', 'requests', 'apply', 'calendar', 'balances', 'types'].includes(leaveDetails.params.leaveId)) {
     return <LeaveRequestDetails key={leaveDetails.params.leaveId} id={leaveDetails.params.leaveId} />;
   }
@@ -356,20 +422,130 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/organization-registration" element={<OrganizationRegistrationPage />} />
           <Route path="/access-denied" element={<AccessDenied />} />
-          <Route path="/role-request" element={<ProtectedRoute><RoleRequest /></ProtectedRoute>} />
-          <Route path="/dashboard" element={<ProtectedRoute><DashboardRouter /></ProtectedRoute>} />
-          <Route path="/dashboard/admin" element={<RoleGuard role="ORG_ADMIN"><DashboardShell role="ORG_ADMIN" /></RoleGuard>} />
-          <Route path="/dashboard/hr" element={<RoleGuard role="HR"><DashboardShell role="HR" /></RoleGuard>} />
-          <Route path="/dashboard/receptionist" element={<RoleGuard role="RECEPTIONIST"><DashboardShell role="RECEPTIONIST" /></RoleGuard>} />
-          <Route path="/dashboard/doctor" element={<RoleGuard role="DOCTOR"><DashboardShell role="DOCTOR" /></RoleGuard>} />
-          <Route path="/dashboard/nurse" element={<RoleGuard role="NURSE"><DashboardShell role="NURSE" /></RoleGuard>} />
-          <Route path="/dashboard/manager" element={<RoleGuard role="MANAGER"><DashboardShell role="MANAGER" /></RoleGuard>} />
-          <Route path="/dashboard/admin/*" element={<RoleGuard role="ORG_ADMIN"><PermissionGuard role="ORG_ADMIN"><DashboardShell role="ORG_ADMIN" /></PermissionGuard></RoleGuard>} />
-          <Route path="/dashboard/hr/*" element={<RoleGuard role="HR"><PermissionGuard role="HR"><DashboardShell role="HR" /></PermissionGuard></RoleGuard>} />
-          <Route path="/dashboard/receptionist/*" element={<RoleGuard role="RECEPTIONIST"><PermissionGuard role="RECEPTIONIST"><DashboardShell role="RECEPTIONIST" /></PermissionGuard></RoleGuard>} />
-          <Route path="/dashboard/doctor/*" element={<RoleGuard role="DOCTOR"><PermissionGuard role="DOCTOR"><DashboardShell role="DOCTOR" /></PermissionGuard></RoleGuard>} />
-          <Route path="/dashboard/nurse/*" element={<RoleGuard role="NURSE"><PermissionGuard role="NURSE"><DashboardShell role="NURSE" /></PermissionGuard></RoleGuard>} />
-          <Route path="/dashboard/manager/*" element={<RoleGuard role="MANAGER"><PermissionGuard role="MANAGER"><DashboardShell role="MANAGER" /></PermissionGuard></RoleGuard>} />
+          <Route
+            path="/role-request"
+            element={
+              <ProtectedRoute>
+                <RoleRequest />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardRouter />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/admin"
+            element={
+              <RoleGuard role="ORG_ADMIN">
+                <DashboardShell role="ORG_ADMIN" />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/hr"
+            element={
+              <RoleGuard role="HR">
+                <DashboardShell role="HR" />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/receptionist"
+            element={
+              <RoleGuard role="RECEPTIONIST">
+                <DashboardShell role="RECEPTIONIST" />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/doctor"
+            element={
+              <RoleGuard role="DOCTOR">
+                <DashboardShell role="DOCTOR" />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/nurse"
+            element={
+              <RoleGuard role="NURSE">
+                <DashboardShell role="NURSE" />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/manager"
+            element={
+              <RoleGuard role="MANAGER">
+                <DashboardShell role="MANAGER" />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/admin/*"
+            element={
+              <RoleGuard role="ORG_ADMIN">
+                <PermissionGuard role="ORG_ADMIN">
+                  <DashboardShell role="ORG_ADMIN" />
+                </PermissionGuard>
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/hr/*"
+            element={
+              <RoleGuard role="HR">
+                <PermissionGuard role="HR">
+                  <DashboardShell role="HR" />
+                </PermissionGuard>
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/receptionist/*"
+            element={
+              <RoleGuard role="RECEPTIONIST">
+                <PermissionGuard role="RECEPTIONIST">
+                  <DashboardShell role="RECEPTIONIST" />
+                </PermissionGuard>
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/doctor/*"
+            element={
+              <RoleGuard role="DOCTOR">
+                <PermissionGuard role="DOCTOR">
+                  <DashboardShell role="DOCTOR" />
+                </PermissionGuard>
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/nurse/*"
+            element={
+              <RoleGuard role="NURSE">
+                <PermissionGuard role="NURSE">
+                  <DashboardShell role="NURSE" />
+                </PermissionGuard>
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/dashboard/manager/*"
+            element={
+              <RoleGuard role="MANAGER">
+                <PermissionGuard role="MANAGER">
+                  <DashboardShell role="MANAGER" />
+                </PermissionGuard>
+              </RoleGuard>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

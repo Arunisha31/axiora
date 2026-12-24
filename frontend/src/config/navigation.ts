@@ -52,8 +52,14 @@ export const ROLE_NAVIGATION: Record<ApplicationRole, NavItem[]> = {
       item('hr-leave-balances', 'Leave Balances', '/dashboard/hr/leaves/balances', 'calendar', 5, ['leave.manage']),
       item('hr-leave-types', 'Leave Types', '/dashboard/hr/leaves/types', 'settings', 6, ['leave.manage']),
     ]),
-    item('hr-payroll', 'Payroll', '/dashboard/hr/payroll', 'report', 5, ['payroll.manage']),
-    item('hr-reports', 'HR Reports', '/dashboard/hr/reports', 'report', 6, ['employees.manage']),
+    item('hr-shifts', 'Shift Management', '/dashboard/hr/shifts/overview', 'calendar', 5, ['shift.manage'], [
+      item('hr-shifts-overview', 'Shift Overview', '/dashboard/hr/shifts/overview', 'calendar', 1, ['shift.manage']),
+      item('hr-shifts-roster', 'Roster & Assignments', '/dashboard/hr/shifts/roster', 'calendar', 2, ['shift.manage']),
+      item('hr-shifts-templates', 'Shift Templates', '/dashboard/hr/shifts/templates', 'settings', 3, ['shift.manage']),
+      item('hr-shifts-rotations', 'Shift Rotations', '/dashboard/hr/shifts/rotations', 'calendar', 4, ['shift.manage']),
+    ]),
+    item('hr-payroll', 'Payroll', '/dashboard/hr/payroll', 'report', 6, ['payroll.manage']),
+    item('hr-reports', 'HR Reports', '/dashboard/hr/reports', 'report', 7, ['employees.manage']),
   ],
   RECEPTIONIST: [
     item('reception-dashboard', 'Dashboard', '/dashboard/receptionist', 'home', 1),

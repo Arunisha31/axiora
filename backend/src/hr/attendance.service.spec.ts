@@ -6,7 +6,10 @@ import type { AuthenticatedIdentity } from '../auth/keycloak-jwt.strategy.js';
 
 const employeeId = '10000000-0000-4000-8000-000000000001';
 const attendanceId = '20000000-0000-4000-8000-000000000001';
-const actor = { keycloakId: 'keycloak-user-1', roles: ['HR'] } as AuthenticatedIdentity;
+const actor = {
+  keycloakId: 'keycloak-user-1',
+  roles: ['HR'],
+} as AuthenticatedIdentity;
 
 function createPrisma() {
   const prisma = {
@@ -21,6 +24,10 @@ function createPrisma() {
       groupBy: vi.fn().mockResolvedValue([]),
     },
     department: { findMany: vi.fn().mockResolvedValue([]) },
+    shiftSchedule: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     attendance: {
       create: vi.fn().mockResolvedValue({ id: attendanceId }),
       createMany: vi.fn().mockResolvedValue({ count: 2 }),
@@ -55,26 +62,36 @@ describe('AttendanceService', () => {
     vi.setSystemTime(new Date('2026-12-25T01:00:00.000Z'));
     const prisma = createPrisma();
 
-    await serviceFor(prisma).create({
-      employeeId,
-      attendanceDate: '2026-12-24',
-      status: 'PRESENT',
-      checkInTime: '20:00',
-      checkOutTime: '06:00',
-    }, actor);
+    await serviceFor(prisma).create(
+      {
+        employeeId,
+        attendanceDate: '2026-12-24',
+        status: 'PRESENT',
+        checkInTime: '20:00',
+        checkOutTime: '06:00',
+      },
+      actor,
+    );
 
-    expect(prisma.employee.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ id: employeeId, organizationId: 'org-1' }),
-    }));
-    expect(prisma.attendance.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({
-        organizationId: 'org-1',
-        checkInAt: new Date('2026-12-24T14:30:00.000Z'),
-        checkOutAt: new Date('2026-12-25T00:30:00.000Z'),
-        workingMinutes: 600,
-        createdBy: actor.keycloakId,
+    expect(prisma.employee.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: employeeId,
+          organizationId: 'org-1',
+        }),
       }),
-    }));
+    );
+    expect(prisma.attendance.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          organizationId: 'org-1',
+          checkInAt: new Date('2026-12-24T14:30:00.000Z'),
+          checkOutAt: new Date('2026-12-25T00:30:00.000Z'),
+          workingMinutes: 600,
+          createdBy: actor.keycloakId,
+        }),
+      }),
+    );
   });
 
   it('rejects duplicate attendance and invalid time ranges', async () => {
@@ -84,18 +101,28 @@ describe('AttendanceService', () => {
     const duplicatePrisma = createPrisma();
     duplicatePrisma.attendance.create.mockRejectedValue({ code: 'P2002' });
 
-    await expect(serviceFor(duplicatePrisma).create({
-      employeeId,
-      attendanceDate: '2026-12-24',
-      status: 'PRESENT',
-    }, actor)).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      serviceFor(duplicatePrisma).create(
+        {
+          employeeId,
+          attendanceDate: '2026-12-24',
+          status: 'PRESENT',
+        },
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
 
-    await expect(serviceFor(createPrisma()).create({
-      employeeId,
-      attendanceDate: '2026-12-24',
-      status: 'PRESENT',
-      checkOutTime: '18:00',
-    }, actor)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      serviceFor(createPrisma()).create(
+        {
+          employeeId,
+          attendanceDate: '2026-12-24',
+          status: 'PRESENT',
+          checkOutTime: '18:00',
+        },
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects employees that are outside the configured organization or employment period', async () => {
@@ -105,11 +132,16 @@ describe('AttendanceService', () => {
     const prisma = createPrisma();
     prisma.employee.findFirst.mockResolvedValue(null);
 
-    await expect(serviceFor(prisma).create({
-      employeeId,
-      attendanceDate: '2026-12-24',
-      status: 'PRESENT',
-    }, actor)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      serviceFor(prisma).create(
+        {
+          employeeId,
+          attendanceDate: '2026-12-24',
+          status: 'PRESENT',
+        },
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.attendance.create).not.toHaveBeenCalled();
   });
 
@@ -126,12 +158,16 @@ describe('AttendanceService', () => {
       pageSize: 10,
     });
 
-    expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({
-        organizationId: 'org-1',
-        attendance: { none: expect.objectContaining({ organizationId: 'org-1' }) },
+    expect(prisma.employee.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'org-1',
+          attendance: {
+            none: expect.objectContaining({ organizationId: 'org-1' }),
+          },
+        }),
       }),
-    }));
+    );
   });
 
   it('prevents a second check-in while an overnight attendance is still open', async () => {
@@ -143,12 +179,50 @@ describe('AttendanceService', () => {
 
     await expect(serviceFor(prisma).checkIn({ employeeId }, actor)).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.attendance.create).not.toHaveBeenCalled();
-    expect(prisma.attendance.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({
-        organizationId: 'org-1',
-        OR: expect.arrayContaining([expect.objectContaining({ checkOutAt: null })]),
+    expect(prisma.attendance.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'org-1',
+          OR: expect.arrayContaining([expect.objectContaining({ checkOutAt: null })]),
+        }),
       }),
-    }));
+    );
+  });
+
+  it('associates check-in with a published overnight roster and applies the configured grace period', async () => {
+    vi.stubEnv('HR_ORGANIZATION_ID', 'org-1');
+    vi.stubEnv('ATTENDANCE_TIME_ZONE', 'Asia/Kolkata');
+    vi.setSystemTime(new Date('2026-12-24T18:30:00.000Z'));
+    const prisma = createPrisma();
+    prisma.shiftSchedule.findMany.mockResolvedValue([
+      {
+        id: 'schedule-1',
+        shiftDate: new Date('2026-12-24T00:00:00.000Z'),
+        startTime: '20:00',
+        endTime: '06:00',
+        isOvernight: true,
+        isWeeklyOff: false,
+        breakMinutes: 30,
+        expectedWorkingMinutes: 480,
+        lateGraceMinutes: 10,
+        earlyDepartureGraceMinutes: 5,
+        minimumHalfDayMinutes: 240,
+      },
+    ]);
+
+    await serviceFor(prisma).checkIn({ employeeId }, actor);
+
+    expect(prisma.attendance.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          attendanceDate: new Date('2026-12-24T00:00:00.000Z'),
+          shiftScheduleId: 'schedule-1',
+          expectedWorkingMinutes: 480,
+          lateMinutes: 240,
+          status: 'LATE',
+        }),
+      }),
+    );
   });
 
   it('checks out overnight shifts and records working duration', async () => {
@@ -174,13 +248,67 @@ describe('AttendanceService', () => {
 
     await serviceFor(prisma).checkOut({ employeeId }, actor);
 
-    expect(prisma.attendance.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({
-        checkOutAt: new Date('2026-12-25T01:00:00.000Z'),
-        workingMinutes: 630,
+    expect(prisma.attendance.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          checkOutAt: new Date('2026-12-25T01:00:00.000Z'),
+          workingMinutes: 630,
+        }),
       }),
-    }));
+    );
     expect(prisma.auditEvent.create).toHaveBeenCalled();
+  });
+
+  it('calculates early departure from the published overnight shift snapshot', async () => {
+    vi.stubEnv('HR_ORGANIZATION_ID', 'org-1');
+    vi.stubEnv('ATTENDANCE_TIME_ZONE', 'Asia/Kolkata');
+    vi.setSystemTime(new Date('2026-12-25T00:00:00.000Z'));
+    const prisma = createPrisma();
+    const openRecord = {
+      id: attendanceId,
+      attendanceDate: new Date('2026-12-24T00:00:00.000Z'),
+      checkInAt: new Date('2026-12-24T14:30:00.000Z'),
+      checkOutAt: null,
+      workingMinutes: null,
+      status: 'PRESENT',
+      remarks: null,
+      shiftScheduleId: 'schedule-1',
+      manuallyCorrected: false,
+    };
+    prisma.attendance.findFirst.mockResolvedValue(openRecord);
+    prisma.shiftSchedule.findFirst.mockResolvedValue({
+      id: 'schedule-1',
+      shiftDate: openRecord.attendanceDate,
+      startTime: '20:00',
+      endTime: '06:00',
+      isOvernight: true,
+      isWeeklyOff: false,
+      breakMinutes: 30,
+      expectedWorkingMinutes: 480,
+      lateGraceMinutes: 10,
+      earlyDepartureGraceMinutes: 5,
+      minimumHalfDayMinutes: 240,
+    });
+    prisma.attendance.update.mockResolvedValue({
+      ...openRecord,
+      checkOutAt: new Date('2026-12-25T00:00:00.000Z'),
+      workingMinutes: 540,
+      earlyDepartureMinutes: 30,
+      expectedWorkingMinutes: 480,
+    });
+
+    await serviceFor(prisma).checkOut({ employeeId }, actor);
+
+    expect(prisma.attendance.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          shiftScheduleId: 'schedule-1',
+          workingMinutes: 540,
+          earlyDepartureMinutes: 30,
+          expectedWorkingMinutes: 480,
+        }),
+      }),
+    );
   });
 
   it('writes a reasoned audit event for a correction', async () => {
@@ -204,23 +332,35 @@ describe('AttendanceService', () => {
       updatedAt: new Date('2026-12-24T00:00:00.000Z'),
     };
     prisma.attendance.findFirst.mockResolvedValue(existing);
-    prisma.attendance.update.mockResolvedValue({ ...existing, status: 'PRESENT', remarks: 'Corrected' });
-
-    await serviceFor(prisma).update(attendanceId, {
-      attendanceDate: '2026-12-24',
+    prisma.attendance.update.mockResolvedValue({
+      ...existing,
       status: 'PRESENT',
-      checkInTime: null,
-      checkOutTime: null,
       remarks: 'Corrected',
-      reason: 'Supervisor approved the correction',
-    }, actor);
+    });
 
-    expect(prisma.auditEvent.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({
-        action: 'attendance.corrected',
-        metadata: expect.objectContaining({ reason: 'Supervisor approved the correction' }),
+    await serviceFor(prisma).update(
+      attendanceId,
+      {
+        attendanceDate: '2026-12-24',
+        status: 'PRESENT',
+        checkInTime: null,
+        checkOutTime: null,
+        remarks: 'Corrected',
+        reason: 'Supervisor approved the correction',
+      },
+      actor,
+    );
+
+    expect(prisma.auditEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'attendance.corrected',
+          metadata: expect.objectContaining({
+            reason: 'Supervisor approved the correction',
+          }),
+        }),
       }),
-    }));
+    );
   });
 
   it('bulk marks eligible employees together and never overwrites an existing record', async () => {
@@ -278,7 +418,10 @@ describe('AttendanceService', () => {
       })),
     );
 
-    const result = await serviceFor(prisma).employeeSummary(employeeId, { month: 12, year: 2026 });
+    const result = await serviceFor(prisma).employeeSummary(employeeId, {
+      month: 12,
+      year: 2026,
+    });
 
     expect(result.statistics.notMarked).toBe(20);
     expect(result.statistics.absent).toBe(0);
@@ -295,18 +438,20 @@ describe('AttendanceService', () => {
     const prisma = createPrisma();
     const statuses = ['PRESENT', 'HALF_DAY', 'ON_LEAVE', 'WEEK_OFF'];
     prisma.employee.count.mockResolvedValue(5);
-    prisma.employee.groupBy.mockResolvedValue([
-      { departmentId: 'department-1', _count: { _all: 5 } },
-    ]);
-    prisma.attendance.groupBy.mockResolvedValue(statuses.map((status) => ({
-      status,
-      _count: { _all: 1 },
-    })));
-    prisma.attendance.findMany
-      .mockResolvedValueOnce(statuses.map((status) => ({
+    prisma.employee.groupBy.mockResolvedValue([{ departmentId: 'department-1', _count: { _all: 5 } }]);
+    prisma.attendance.groupBy.mockResolvedValue(
+      statuses.map((status) => ({
         status,
-        employee: { departmentId: 'department-1' },
-      })))
+        _count: { _all: 1 },
+      })),
+    );
+    prisma.attendance.findMany
+      .mockResolvedValueOnce(
+        statuses.map((status) => ({
+          status,
+          employee: { departmentId: 'department-1' },
+        })),
+      )
       .mockResolvedValueOnce([]);
     prisma.department.findMany.mockResolvedValue([{ id: 'department-1', name: 'Cardiology' }]);
 

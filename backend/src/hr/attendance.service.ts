@@ -1,34 +1,10 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AttendanceStatus, EmploymentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuthenticatedIdentity } from '../auth/keycloak-jwt.strategy.js';
 import { HrOrganizationService } from './hr-organization.service.js';
-import {
-  AttendanceActionDto,
-  AttendanceDateQueryDto,
-  AttendanceListQueryDto,
-  AttendanceMonthQueryDto,
-  AttendanceSortField,
-  AttendanceStatusInput,
-  BulkAttendanceDto,
-  CreateAttendanceDto,
-  UpdateAttendanceDto,
-} from './attendance.dto.js';
-import {
-  addCalendarDays,
-  attendanceTimeZone,
-  dateKeyFromDatabaseDate,
-  dateKeyIsAfter,
-  localTimeToUtc,
-  monthDateKey,
-  parseDateKey,
-  todayInTimeZone,
-} from './attendance-time.js';
+import { AttendanceActionDto, AttendanceDateQueryDto, AttendanceListQueryDto, AttendanceMonthQueryDto, AttendanceSortField, AttendanceStatusInput, BulkAttendanceDto, CreateAttendanceDto, UpdateAttendanceDto } from './attendance.dto.js';
+import { addCalendarDays, attendanceTimeZone, dateKeyFromDatabaseDate, dateKeyIsAfter, localTimeToUtc, monthDateKey, parseDateKey, todayInTimeZone } from './attendance-time.js';
 
 const attendanceSelect = {
   id: true,
@@ -44,6 +20,11 @@ const attendanceSelect = {
   updatedBy: true,
   createdAt: true,
   updatedAt: true,
+  shiftScheduleId: true,
+  lateMinutes: true,
+  earlyDepartureMinutes: true,
+  expectedWorkingMinutes: true,
+  manuallyCorrected: true,
 } satisfies Prisma.AttendanceSelect;
 
 const attendanceWithEmployeeSelect = {
@@ -78,7 +59,11 @@ function toUtcDate(value: string) {
   return parseDateKey(value);
 }
 
-function getLocalMonthDate(date: string): { year: number; month: number; day: number } {
+function getLocalMonthDate(date: string): {
+  year: number;
+  month: number;
+  day: number;
+} {
   const [year, month, day] = date.split('-').map(Number);
   return { year, month, day };
 }
@@ -89,16 +74,18 @@ function monthRange(month: number, year: number) {
   return { first: toUtcDate(first), next: toUtcDate(nextMonth) };
 }
 
-function orderByField(
-  field: AttendanceSortField,
-  order: 'asc' | 'desc',
-): Prisma.EmployeeOrderByWithRelationInput[] {
+function orderByField(field: AttendanceSortField, order: 'asc' | 'desc'): Prisma.EmployeeOrderByWithRelationInput[] {
   switch (field) {
-    case 'firstName': return [{ firstName: order }, { lastName: order }];
-    case 'lastName': return [{ lastName: order }, { firstName: order }];
-    case 'department': return [{ department: { name: order } }, { employeeCode: 'asc' }];
-    case 'joiningDate': return [{ joiningDate: order }, { employeeCode: 'asc' }];
-    case 'employeeCode': return [{ employeeCode: order }];
+    case 'firstName':
+      return [{ firstName: order }, { lastName: order }];
+    case 'lastName':
+      return [{ lastName: order }, { firstName: order }];
+    case 'department':
+      return [{ department: { name: order } }, { employeeCode: 'asc' }];
+    case 'joiningDate':
+      return [{ joiningDate: order }, { employeeCode: 'asc' }];
+    case 'employeeCode':
+      return [{ employeeCode: order }];
   }
 }
 
@@ -106,15 +93,57 @@ function normalizeRemarks(remarks?: string | null): string | null {
   return remarks?.trim() || null;
 }
 
-function attendanceSnapshot(record: {
+type PublishedShiftSchedule = {
   id: string;
-  attendanceDate: Date;
-  checkInAt: Date | null;
-  checkOutAt: Date | null;
-  workingMinutes: number | null;
-  status: AttendanceStatus;
-  remarks: string | null;
-}) {
+  shiftDate: Date;
+  startTime: string;
+  endTime: string;
+  isOvernight: boolean;
+  isWeeklyOff: boolean;
+  breakMinutes: number;
+  expectedWorkingMinutes: number;
+  lateGraceMinutes: number;
+  earlyDepartureGraceMinutes: number;
+  minimumHalfDayMinutes: number;
+};
+
+function scheduledShiftStart(schedule: PublishedShiftSchedule, timeZone: string): Date {
+  return localTimeToUtc(dateKeyFromDatabaseDate(schedule.shiftDate), schedule.startTime, timeZone);
+}
+
+function scheduledShiftEnd(schedule: PublishedShiftSchedule, timeZone: string): Date {
+  const date = dateKeyFromDatabaseDate(schedule.shiftDate);
+  const shiftDate = schedule.isOvernight ? addCalendarDays(date, 1) : date;
+  return localTimeToUtc(shiftDate, schedule.endTime, timeZone);
+}
+
+function shiftMetrics(schedule: PublishedShiftSchedule | null, checkInAt: Date | null, checkOutAt: Date | null, timeZone: string) {
+  if (!schedule) {
+    return {
+      shiftScheduleId: null,
+      lateMinutes: null,
+      earlyDepartureMinutes: null,
+      expectedWorkingMinutes: null,
+    };
+  }
+  const start = scheduledShiftStart(schedule, timeZone);
+  const end = scheduledShiftEnd(schedule, timeZone);
+  const lateMinutes = checkInAt && !schedule.isWeeklyOff ? Math.max(0, Math.floor((checkInAt.getTime() - start.getTime()) / 60_000)) : null;
+  const earlyDepartureMinutes = checkOutAt && !schedule.isWeeklyOff ? Math.max(0, Math.floor((end.getTime() - checkOutAt.getTime()) / 60_000)) : null;
+  return {
+    shiftScheduleId: schedule.id,
+    lateMinutes,
+    earlyDepartureMinutes,
+    expectedWorkingMinutes: schedule.isWeeklyOff ? null : schedule.expectedWorkingMinutes,
+  };
+}
+
+function scheduledWorkingMinutes(elapsedMinutes: number | null, schedule: PublishedShiftSchedule | null): number | null {
+  if (elapsedMinutes === null) return null;
+  return Math.max(0, elapsedMinutes - (schedule && !schedule.isWeeklyOff ? schedule.breakMinutes : 0));
+}
+
+function attendanceSnapshot(record: { id: string; attendanceDate: Date; checkInAt: Date | null; checkOutAt: Date | null; workingMinutes: number | null; status: AttendanceStatus; remarks: string | null; shiftScheduleId?: string | null; lateMinutes?: number | null; earlyDepartureMinutes?: number | null; expectedWorkingMinutes?: number | null; manuallyCorrected?: boolean }) {
   return {
     id: record.id,
     attendanceDate: dateKeyFromDatabaseDate(record.attendanceDate),
@@ -123,6 +152,11 @@ function attendanceSnapshot(record: {
     workingMinutes: record.workingMinutes,
     status: record.status,
     remarks: record.remarks,
+    shiftScheduleId: record.shiftScheduleId ?? null,
+    lateMinutes: record.lateMinutes ?? null,
+    earlyDepartureMinutes: record.earlyDepartureMinutes ?? null,
+    expectedWorkingMinutes: record.expectedWorkingMinutes ?? null,
+    manuallyCorrected: record.manuallyCorrected ?? false,
   };
 }
 
@@ -157,19 +191,12 @@ export class AttendanceService {
           ...(query.departmentId ? { id: query.departmentId } : {}),
         },
       },
-      ...(search ? {
-        OR: [
-          { employeeCode: { contains: search, mode: 'insensitive' } },
-          { firstName: { contains: search, mode: 'insensitive' } },
-          { lastName: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-        ],
-      } : {}),
-      ...(query.status === 'NOT_MARKED'
-        ? { attendance: { none: attendanceFilter } }
-        : query.status
-          ? { attendance: { some: attendanceFilter } }
-          : {}),
+      ...(search
+        ? {
+            OR: [{ employeeCode: { contains: search, mode: 'insensitive' } }, { firstName: { contains: search, mode: 'insensitive' } }, { lastName: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } }],
+          }
+        : {}),
+      ...(query.status === 'NOT_MARKED' ? { attendance: { none: attendanceFilter } } : query.status ? { attendance: { some: attendanceFilter } } : {}),
     };
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 10;
@@ -188,7 +215,11 @@ export class AttendanceService {
             select: attendanceSelect,
           },
           openAttendance: {
-            where: { organizationId, checkInAt: { not: null }, checkOutAt: null },
+            where: {
+              organizationId,
+              checkInAt: { not: null },
+              checkOutAt: null,
+            },
             orderBy: { attendanceDate: 'desc' },
             take: 1,
             select: attendanceSelect,
@@ -210,7 +241,12 @@ export class AttendanceService {
         openAttendance: openAttendance[0] ?? null,
         status: attendance[0]?.status ?? 'NOT_MARKED',
       })),
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
     };
   }
 
@@ -243,14 +279,7 @@ export class AttendanceService {
       attendanceDate,
       employee: { is: eligibleWhere },
     };
-    const [
-      eligibleEmployees,
-      statusRows,
-      completedAggregate,
-      departmentRows,
-      dailyAttendance,
-      recentActivity,
-    ] = await Promise.all([
+    const [eligibleEmployees, statusRows, completedAggregate, departmentRows, dailyAttendance, recentActivity] = await Promise.all([
       this.prisma.employee.count({ where: eligibleWhere }),
       this.prisma.attendance.groupBy({
         by: ['status'],
@@ -297,19 +326,22 @@ export class AttendanceService {
     const departmentIds = departmentRows.map((row) => row.departmentId);
     const departments = departmentIds.length
       ? await this.prisma.department.findMany({
-        where: { id: { in: departmentIds }, organizationId },
-        select: { id: true, name: true },
-      })
+          where: { id: { in: departmentIds }, organizationId },
+          select: { id: true, name: true },
+        })
       : [];
     const departmentNames = new Map(departments.map((department) => [department.id, department.name]));
-    const departmentCounts = new Map<string, {
-      eligible: number;
-      present: number;
-      absent: number;
-      late: number;
-      halfDay: number;
-      onLeave: number;
-    }>();
+    const departmentCounts = new Map<
+      string,
+      {
+        eligible: number;
+        present: number;
+        absent: number;
+        late: number;
+        halfDay: number;
+        onLeave: number;
+      }
+    >();
     for (const row of departmentRows) {
       departmentCounts.set(row.departmentId, {
         eligible: row._count._all,
@@ -346,11 +378,8 @@ export class AttendanceService {
         notMarked: Math.max(0, eligibleEmployees - marked),
         workingEligibleEmployees,
         averageWorkingMinutes: Math.round(completedAggregate._avg.workingMinutes ?? 0),
-        attendancePercentage: workingEligibleEmployees
-          ? Math.round((attended / workingEligibleEmployees) * 10000) / 100
-          : 0,
-        attendancePercentageDefinition:
-          'Present and late records plus half-weighted half-days, divided by eligible employees excluding those marked on leave, week-off, or holiday.',
+        attendancePercentage: workingEligibleEmployees ? Math.round((attended / workingEligibleEmployees) * 10000) / 100 : 0,
+        attendancePercentageDefinition: 'Present and late records plus half-weighted half-days, divided by eligible employees excluding those marked on leave, week-off, or holiday.',
       },
       departmentDistribution: departmentRows.map((row) => {
         const values = departmentCounts.get(row.departmentId)!;
@@ -364,9 +393,7 @@ export class AttendanceService {
           late: values.late,
           halfDay: values.halfDay,
           onLeave: values.onLeave,
-          attendancePercentage: denominator
-            ? Math.round(((values.present + values.late + values.halfDay * 0.5) / denominator) * 10000) / 100
-            : 0,
+          attendancePercentage: denominator ? Math.round(((values.present + values.late + values.halfDay * 0.5) / denominator) * 10000) / 100 : 0,
         };
       }),
       recentActivity: recentActivity.map((record) => ({
@@ -380,32 +407,39 @@ export class AttendanceService {
     const organizationId = await this.organization.getOrganizationId();
     const timeZone = attendanceTimeZone();
     const attendanceDate = this.assertValidAttendanceDate(input.attendanceDate, timeZone);
-    const times = this.parseAttendanceTimes(
-      input.attendanceDate,
-      input.status,
-      input,
-      timeZone,
-      new Date(),
-    );
+    const times = this.parseAttendanceTimes(input.attendanceDate, input.status, input, timeZone, new Date());
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        await this.assertEmployeeEligible(tx, organizationId, input.employeeId, attendanceDate);
-        return tx.attendance.create({
-          data: {
-            organizationId,
-            employeeId: input.employeeId,
-            attendanceDate,
-            checkInAt: times.checkInAt,
-            checkOutAt: times.checkOutAt,
-            workingMinutes: times.workingMinutes,
-            status: input.status,
-            remarks: normalizeRemarks(input.remarks),
-            createdBy: actor.keycloakId,
-            updatedBy: actor.keycloakId,
-          },
-          select: attendanceWithEmployeeSelect,
-        });
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return await this.prisma.$transaction(
+        async (tx) => {
+          await this.assertEmployeeEligible(tx, organizationId, input.employeeId, attendanceDate);
+          const schedule = await tx.shiftSchedule.findFirst({
+            where: {
+              organizationId,
+              employeeId: input.employeeId,
+              shiftDate: attendanceDate,
+              status: 'PUBLISHED',
+            },
+          });
+          const metrics = shiftMetrics(schedule, times.checkInAt, times.checkOutAt, timeZone);
+          return tx.attendance.create({
+            data: {
+              organizationId,
+              employeeId: input.employeeId,
+              attendanceDate,
+              checkInAt: times.checkInAt,
+              checkOutAt: times.checkOutAt,
+              workingMinutes: scheduledWorkingMinutes(times.workingMinutes, schedule),
+              status: input.status,
+              remarks: normalizeRemarks(input.remarks),
+              ...metrics,
+              createdBy: actor.keycloakId,
+              updatedBy: actor.keycloakId,
+            },
+            select: attendanceWithEmployeeSelect,
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
         throw new ConflictException('Attendance has already been marked for this employee and date.');
@@ -418,45 +452,54 @@ export class AttendanceService {
     const organizationId = await this.organization.getOrganizationId();
     const timeZone = attendanceTimeZone();
     const attendanceDate = this.assertValidAttendanceDate(input.attendanceDate, timeZone);
-    const times = this.parseAttendanceTimes(
-      input.attendanceDate,
-      input.status,
-      input,
-      timeZone,
-      new Date(),
-    );
+    const times = this.parseAttendanceTimes(input.attendanceDate, input.status, input, timeZone, new Date());
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const existing = await tx.attendance.findFirst({
-          where: { id, organizationId },
-          select: attendanceSelect,
-        });
-        if (!existing) throw new NotFoundException('Attendance record not found.');
-        await this.assertEmployeeEligible(tx, organizationId, existing.employeeId, attendanceDate);
-        const updated = await tx.attendance.update({
-          where: { id, organizationId },
-          data: {
-            attendanceDate,
-            checkInAt: times.checkInAt,
-            checkOutAt: times.checkOutAt,
-            workingMinutes: times.workingMinutes,
-            status: input.status,
-            remarks: normalizeRemarks(input.remarks),
-            updatedBy: actor.keycloakId,
-          },
-          select: attendanceWithEmployeeSelect,
-        });
-        await this.recordAudit(
-          tx,
-          organizationId,
-          actor.keycloakId,
-          'attendance.corrected',
-          existing,
-          updated,
-          input.reason,
-        );
-        return updated;
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.attendance.findFirst({
+            where: { id, organizationId },
+            select: attendanceSelect,
+          });
+          if (!existing) throw new NotFoundException('Attendance record not found.');
+          await this.assertEmployeeEligible(tx, organizationId, existing.employeeId, attendanceDate);
+          const schedule =
+            existing.shiftScheduleId && dateKeyFromDatabaseDate(existing.attendanceDate) === input.attendanceDate
+              ? await tx.shiftSchedule.findFirst({
+                  where: {
+                    id: existing.shiftScheduleId,
+                    organizationId,
+                    employeeId: existing.employeeId,
+                  },
+                })
+              : await tx.shiftSchedule.findFirst({
+                  where: {
+                    organizationId,
+                    employeeId: existing.employeeId,
+                    shiftDate: attendanceDate,
+                    status: 'PUBLISHED',
+                  },
+                });
+          const metrics = shiftMetrics(schedule, times.checkInAt, times.checkOutAt, timeZone);
+          const updated = await tx.attendance.update({
+            where: { id, organizationId },
+            data: {
+              attendanceDate,
+              checkInAt: times.checkInAt,
+              checkOutAt: times.checkOutAt,
+              workingMinutes: scheduledWorkingMinutes(times.workingMinutes, schedule),
+              status: input.status,
+              remarks: normalizeRemarks(input.remarks),
+              ...metrics,
+              manuallyCorrected: true,
+              updatedBy: actor.keycloakId,
+            },
+            select: attendanceWithEmployeeSelect,
+          });
+          await this.recordAudit(tx, organizationId, actor.keycloakId, 'attendance.corrected', existing, updated, input.reason);
+          return updated;
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
         throw new ConflictException('Attendance already exists for this employee and date.');
@@ -474,42 +517,62 @@ export class AttendanceService {
     }
     const times = this.parseAttendanceTimes(input.attendanceDate, input.status, input, timeZone, new Date());
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const employees = await tx.employee.findMany({
-          where: {
-            id: { in: input.employeeIds },
-            organizationId,
-            employmentStatus: { in: activeEmploymentStatuses },
-            joiningDate: { lte: attendanceDate },
-            department: { is: { organizationId } },
-          },
-          select: { id: true },
-        });
-        if (employees.length !== input.employeeIds.length) {
-          throw new BadRequestException('Every selected employee must be eligible and belong to this organization.');
-        }
-        const existing = await tx.attendance.count({
-          where: { organizationId, attendanceDate, employeeId: { in: input.employeeIds } },
-        });
-        if (existing) {
-          throw new ConflictException('Bulk attendance cannot overwrite existing records; correct them individually.');
-        }
-        const result = await tx.attendance.createMany({
-          data: employees.map((employee) => ({
-            organizationId,
-            employeeId: employee.id,
-            attendanceDate,
-            checkInAt: times.checkInAt,
-            checkOutAt: times.checkOutAt,
-            workingMinutes: times.workingMinutes,
-            status: input.status,
-            remarks: normalizeRemarks(input.remarks),
-            createdBy: actor.keycloakId,
-            updatedBy: actor.keycloakId,
-          })),
-        });
-        return { created: result.count, attendanceDate: input.attendanceDate };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const employees = await tx.employee.findMany({
+            where: {
+              id: { in: input.employeeIds },
+              organizationId,
+              employmentStatus: { in: activeEmploymentStatuses },
+              joiningDate: { lte: attendanceDate },
+              department: { is: { organizationId } },
+            },
+            select: { id: true },
+          });
+          if (employees.length !== input.employeeIds.length) {
+            throw new BadRequestException('Every selected employee must be eligible and belong to this organization.');
+          }
+          const existing = await tx.attendance.count({
+            where: {
+              organizationId,
+              attendanceDate,
+              employeeId: { in: input.employeeIds },
+            },
+          });
+          if (existing) {
+            throw new ConflictException('Bulk attendance cannot overwrite existing records; correct them individually.');
+          }
+          const schedules = await tx.shiftSchedule.findMany({
+            where: {
+              organizationId,
+              employeeId: { in: input.employeeIds },
+              shiftDate: attendanceDate,
+              status: 'PUBLISHED',
+            },
+          });
+          const schedulesByEmployee = new Map(schedules.map((schedule) => [schedule.employeeId, schedule]));
+          const result = await tx.attendance.createMany({
+            data: employees.map((employee) => ({
+              organizationId,
+              employeeId: employee.id,
+              attendanceDate,
+              checkInAt: times.checkInAt,
+              checkOutAt: times.checkOutAt,
+              workingMinutes: scheduledWorkingMinutes(times.workingMinutes, schedulesByEmployee.get(employee.id) ?? null),
+              status: input.status,
+              remarks: normalizeRemarks(input.remarks),
+              ...shiftMetrics(schedulesByEmployee.get(employee.id) ?? null, times.checkInAt, times.checkOutAt, timeZone),
+              createdBy: actor.keycloakId,
+              updatedBy: actor.keycloakId,
+            })),
+          });
+          return {
+            created: result.count,
+            attendanceDate: input.attendanceDate,
+          };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
         throw new ConflictException('One or more selected employees already have attendance for this date.');
@@ -523,37 +586,41 @@ export class AttendanceService {
     const timeZone = attendanceTimeZone();
     const now = new Date();
     const today = todayInTimeZone(timeZone, now);
-    const attendanceDate = toUtcDate(today);
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        await this.assertEmployeeEligible(tx, organizationId, input.employeeId, attendanceDate);
-        const existing = await tx.attendance.findFirst({
-          where: {
-            organizationId,
-            employeeId: input.employeeId,
-            OR: [
-              { attendanceDate },
-              { checkInAt: { not: null }, checkOutAt: null },
-            ],
-          },
-          select: { id: true },
-        });
-        if (existing) {
-          throw new ConflictException('Attendance already exists for this employee today, or an earlier shift is still open; use a correction with a reason.');
-        }
-        return tx.attendance.create({
-          data: {
-            organizationId,
-            employeeId: input.employeeId,
-            attendanceDate,
-            checkInAt: now,
-            status: AttendanceStatus.PRESENT,
-            createdBy: actor.keycloakId,
-            updatedBy: actor.keycloakId,
-          },
-          select: attendanceWithEmployeeSelect,
-        });
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const schedule = await this.findScheduleForCheckIn(tx, organizationId, input.employeeId, today, now, timeZone);
+          const attendanceDate = schedule?.shiftDate ?? toUtcDate(today);
+          await this.assertEmployeeEligible(tx, organizationId, input.employeeId, attendanceDate);
+          const existing = await tx.attendance.findFirst({
+            where: {
+              organizationId,
+              employeeId: input.employeeId,
+              OR: [{ attendanceDate }, { checkInAt: { not: null }, checkOutAt: null }],
+            },
+            select: { id: true },
+          });
+          if (existing) {
+            throw new ConflictException('Attendance already exists for this employee today, or an earlier shift is still open; use a correction with a reason.');
+          }
+          const metrics = shiftMetrics(schedule, now, null, timeZone);
+          const status = schedule && !schedule.isWeeklyOff && (metrics.lateMinutes ?? 0) > schedule.lateGraceMinutes ? AttendanceStatus.LATE : AttendanceStatus.PRESENT;
+          return tx.attendance.create({
+            data: {
+              organizationId,
+              employeeId: input.employeeId,
+              attendanceDate,
+              checkInAt: now,
+              status,
+              ...metrics,
+              createdBy: actor.keycloakId,
+              updatedBy: actor.keycloakId,
+            },
+            select: attendanceWithEmployeeSelect,
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
     } catch (error) {
       if (isPrismaError(error, 'P2002')) {
         throw new ConflictException('Attendance has already been marked for this employee today.');
@@ -567,8 +634,9 @@ export class AttendanceService {
     const timeZone = attendanceTimeZone();
     const now = new Date();
     const today = todayInTimeZone(timeZone, now);
-    return this.prisma.$transaction(async (tx) => {
-      const openRecord = await tx.attendance.findFirst({
+    return this.prisma.$transaction(
+      async (tx) => {
+        const openRecord = await tx.attendance.findFirst({
           where: {
             organizationId,
             employeeId: input.employeeId,
@@ -584,37 +652,54 @@ export class AttendanceService {
           },
           orderBy: { attendanceDate: 'desc' },
           select: attendanceSelect,
-      });
-      if (!openRecord?.checkInAt) {
-        throw new ConflictException('Check-out requires an open attendance record with a check-in.');
-      }
-      if (now <= openRecord.checkInAt) {
-        throw new BadRequestException('Check-out time must be after check-in time.');
-      }
-      const workingMinutes = Math.floor((now.getTime() - openRecord.checkInAt.getTime()) / 60_000);
-      const updated = await tx.attendance.update({
+        });
+        if (!openRecord?.checkInAt) {
+          throw new ConflictException('Check-out requires an open attendance record with a check-in.');
+        }
+        if (now <= openRecord.checkInAt) {
+          throw new BadRequestException('Check-out time must be after check-in time.');
+        }
+        const elapsedMinutes = Math.floor((now.getTime() - openRecord.checkInAt.getTime()) / 60_000);
+        const schedule = openRecord.shiftScheduleId
+          ? await tx.shiftSchedule.findFirst({
+              where: {
+                id: openRecord.shiftScheduleId,
+                organizationId,
+                employeeId: input.employeeId,
+              },
+            })
+          : null;
+        const workingMinutes = scheduledWorkingMinutes(elapsedMinutes, schedule) ?? elapsedMinutes;
+        const metrics = shiftMetrics(schedule, openRecord.checkInAt, now, timeZone);
+        const status = !openRecord.manuallyCorrected && schedule && !schedule.isWeeklyOff && workingMinutes < schedule.minimumHalfDayMinutes ? AttendanceStatus.HALF_DAY : openRecord.status;
+        const updated = await tx.attendance.update({
           where: { id: openRecord.id, organizationId },
           data: {
             checkOutAt: now,
             workingMinutes,
+            status,
+            ...metrics,
             updatedBy: actor.keycloakId,
           },
           select: attendanceWithEmployeeSelect,
-      });
-      await this.recordAudit(tx, organizationId, actor.keycloakId, 'attendance.checked_out', openRecord, updated);
-      return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        });
+        await this.recordAudit(tx, organizationId, actor.keycloakId, 'attendance.checked_out', openRecord, updated);
+        return updated;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   }
 
-  async employeeAttendance(
-    employeeId: string,
-    query: AttendanceMonthQueryDto & { page?: number; pageSize?: number },
-  ) {
+  async employeeAttendance(employeeId: string, query: AttendanceMonthQueryDto & { page?: number; pageSize?: number }) {
     const organizationId = await this.organization.getOrganizationId();
     const period = this.resolveMonth(query);
     const range = monthRange(period.month, period.year);
     const employee = await this.prisma.employee.findFirst({
-      where: { id: employeeId, organizationId, department: { is: { organizationId } } },
+      where: {
+        id: employeeId,
+        organizationId,
+        department: { is: { organizationId } },
+      },
       select: { id: true },
     });
     if (!employee) throw new NotFoundException('Employee not found.');
@@ -639,7 +724,12 @@ export class AttendanceService {
       month: period.month,
       year: period.year,
       data,
-      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
     };
   }
 
@@ -649,7 +739,11 @@ export class AttendanceService {
     const period = this.resolveMonth(query);
     const { first, next } = monthRange(period.month, period.year);
     const employee = await this.prisma.employee.findFirst({
-      where: { id: employeeId, organizationId, department: { is: { organizationId } } },
+      where: {
+        id: employeeId,
+        organizationId,
+        department: { is: { organizationId } },
+      },
       select: {
         id: true,
         employeeCode: true,
@@ -662,7 +756,11 @@ export class AttendanceService {
     });
     if (!employee) throw new NotFoundException('Employee not found.');
     const records = await this.prisma.attendance.findMany({
-      where: { organizationId, employeeId, attendanceDate: { gte: first, lt: next } },
+      where: {
+        organizationId,
+        employeeId,
+        attendanceDate: { gte: first, lt: next },
+      },
       select: attendanceSelect,
       orderBy: { attendanceDate: 'asc' },
     });
@@ -726,10 +824,16 @@ export class AttendanceService {
     }
   }
 
-  private resolveMonth(query: AttendanceMonthQueryDto): { month: number; year: number } {
+  private resolveMonth(query: AttendanceMonthQueryDto): {
+    month: number;
+    year: number;
+  } {
     const localToday = todayInTimeZone(attendanceTimeZone());
     const current = getLocalMonthDate(localToday);
-    return { month: query.month ?? current.month, year: query.year ?? current.year };
+    return {
+      month: query.month ?? current.month,
+      year: query.year ?? current.year,
+    };
   }
 
   private assertValidAttendanceDate(attendanceDate: string, timeZone: string): Date {
@@ -738,12 +842,26 @@ export class AttendanceService {
     return parsed;
   }
 
-  private async assertEmployeeEligible(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    employeeId: string,
-    attendanceDate: Date,
-  ): Promise<void> {
+  private async findScheduleForCheckIn(tx: Prisma.TransactionClient, organizationId: string, employeeId: string, today: string, now: Date, timeZone: string): Promise<PublishedShiftSchedule | null> {
+    const yesterday = addCalendarDays(today, -1);
+    const candidates = await tx.shiftSchedule.findMany({
+      where: {
+        organizationId,
+        employeeId,
+        shiftDate: { gte: toUtcDate(yesterday), lte: toUtcDate(today) },
+        status: 'PUBLISHED',
+      },
+      orderBy: { shiftDate: 'desc' },
+    });
+    const previousOvernight = candidates.find((schedule) => {
+      if (dateKeyFromDatabaseDate(schedule.shiftDate) !== yesterday || !schedule.isOvernight) return false;
+      return now >= scheduledShiftStart(schedule, timeZone) && now <= scheduledShiftEnd(schedule, timeZone);
+    });
+    if (previousOvernight) return previousOvernight;
+    return candidates.find((schedule) => dateKeyFromDatabaseDate(schedule.shiftDate) === today) ?? null;
+  }
+
+  private async assertEmployeeEligible(tx: Prisma.TransactionClient, organizationId: string, employeeId: string, attendanceDate: Date): Promise<void> {
     const employee = await tx.employee.findFirst({
       where: {
         id: employeeId,
@@ -765,7 +883,11 @@ export class AttendanceService {
     input: AttendanceInputTimes,
     timeZone: string,
     now: Date,
-  ): { checkInAt: Date | null; checkOutAt: Date | null; workingMinutes: number | null } {
+  ): {
+    checkInAt: Date | null;
+    checkOutAt: Date | null;
+    workingMinutes: number | null;
+  } {
     const checkInTime = input.checkInTime || null;
     const checkOutTime = input.checkOutTime || null;
     if (noTimeStatuses.includes(status as AttendanceStatus)) {
@@ -791,21 +913,11 @@ export class AttendanceService {
     if (checkOutAt && checkOutAt > now) {
       throw new BadRequestException('Check-out time cannot be in the future.');
     }
-    const workingMinutes = checkInAt && checkOutAt
-      ? Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000)
-      : null;
+    const workingMinutes = checkInAt && checkOutAt ? Math.floor((checkOutAt.getTime() - checkInAt.getTime()) / 60_000) : null;
     return { checkInAt, checkOutAt, workingMinutes };
   }
 
-  private async recordAudit(
-    tx: Prisma.TransactionClient,
-    organizationId: string,
-    actorKeycloakId: string,
-    action: string,
-    before: Parameters<typeof attendanceSnapshot>[0],
-    after: Parameters<typeof attendanceSnapshot>[0],
-    reason?: string,
-  ): Promise<void> {
+  private async recordAudit(tx: Prisma.TransactionClient, organizationId: string, actorKeycloakId: string, action: string, before: Parameters<typeof attendanceSnapshot>[0], after: Parameters<typeof attendanceSnapshot>[0], reason?: string): Promise<void> {
     const user = await tx.user.findUnique({
       where: { keycloakId: actorKeycloakId },
       select: { id: true },

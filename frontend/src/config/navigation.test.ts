@@ -22,11 +22,9 @@ describe('role navigation', () => {
     expect(hrEmployees?.children?.some((child) => child.requiredPermissions?.includes('employees.manage'))).toBe(true);
     expect(hrEmployees?.children?.some((child) => child.label === 'Department Management')).toBe(true);
     const hrAttendance = ROLE_NAVIGATION.HR.find((item) => item.id === 'hr-attendance');
-    expect(hrAttendance?.children?.map((child) => child.label)).toEqual([
-      'Attendance Overview',
-      'Daily Attendance',
-      'Mark Attendance',
-      'Attendance History',
-    ]);
+    expect(hrAttendance?.children?.map((child) => child.label)).toEqual(['Attendance Overview', 'Daily Attendance', 'Mark Attendance', 'Attendance History']);
+    const hrShifts = ROLE_NAVIGATION.HR.find((item) => item.id === 'hr-shifts');
+    expect(hrShifts?.requiredPermissions).toContain('shift.manage');
+    expect(hrShifts?.children?.map((child) => child.path)).toEqual(['/dashboard/hr/shifts/overview', '/dashboard/hr/shifts/roster', '/dashboard/hr/shifts/templates', '/dashboard/hr/shifts/rotations']);
   });
 });

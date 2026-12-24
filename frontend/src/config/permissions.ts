@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   NURSING_TASKS: 'nursing-tasks.manage',
   WARD_MANAGEMENT: 'ward.manage',
   ATTENDANCE: 'attendance.manage',
+  SHIFT_MANAGEMENT: 'shift.manage',
   PAYROLL: 'payroll.manage',
   REPORTS: 'reports.view',
   DEPARTMENT_MANAGEMENT: 'departments.manage',

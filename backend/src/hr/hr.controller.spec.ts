@@ -11,13 +11,12 @@ const overviewHandler = Object.getOwnPropertyDescriptor(HrController.prototype, 
 
 describe('HrController authorization', () => {
   it('requires a valid JWT and employees.manage permission without an organization guard', () => {
-    expect(overviewHandler).toBeTypeOf('function');
-    const guards = Reflect.getMetadata('__guards__', overviewHandler) as unknown[];
+    const guards = Reflect.getMetadata('__guards__', HrController) as unknown[];
 
     expect(guards).toContain(JwtAuthGuard);
     expect(guards).toContain(PermissionsGuard);
     expect(guards).not.toContain(OrganizationGuard);
-    expect(Reflect.getMetadata(PERMISSIONS_KEY, overviewHandler)).toEqual(['employees.manage']);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, HrController)).toEqual(['employees.manage']);
   });
 
   it('allows HR and rejects roles without employees.manage', () => {

@@ -67,6 +67,9 @@ model Employee {
   lastName         String
   email            String
   phone            String?
+  dateOfBirth      DateTime?
+  gender           String?
+  address          String?
   designation      String
   departmentId     String
   employeeRole     String

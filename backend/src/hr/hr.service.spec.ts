@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ServiceUnavailableException } from '@nestjs/common';
+import { EmployeeService } from './employee.service.js';
+import { HrOrganizationService } from './hr-organization.service.js';
 import { HrService } from './hr.service.js';
 
 function createPrisma(organizations = [{ id: 'org-1' }]) {
@@ -12,6 +14,8 @@ function createPrisma(organizations = [{ id: 'org-1' }]) {
       count: vi.fn().mockResolvedValue(20),
       groupBy: vi.fn().mockResolvedValue([]),
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue({ id: 'employee-2' }),
+      update: vi.fn().mockResolvedValue({ id: 'employee-2' }),
     },
     department: {
       count: vi.fn().mockResolvedValue(11),
@@ -27,7 +31,8 @@ describe('HrService', () => {
     vi.stubEnv('HR_ORGANIZATION_ID', '');
     const prisma = createPrisma();
 
-    const result = await new HrService(prisma as never).overview();
+    const organization = new HrOrganizationService(prisma as never);
+    const result = await new HrService(prisma as never, organization).overview();
 
     expect(result.statistics.totalEmployees).toBe(20);
     expect(result.statistics.activeDepartments).toBe(11);
@@ -39,7 +44,8 @@ describe('HrService', () => {
     vi.stubEnv('HR_ORGANIZATION_ID', '');
     const prisma = createPrisma([{ id: 'org-1' }, { id: 'org-2' }]);
 
-    await expect(new HrService(prisma as never).overview()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    const organization = new HrOrganizationService(prisma as never);
+    await expect(new HrService(prisma as never, organization).overview()).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(prisma.employee.count).not.toHaveBeenCalled();
   });
 
@@ -47,7 +53,8 @@ describe('HrService', () => {
     vi.stubEnv('HR_ORGANIZATION_ID', 'org-2');
     const prisma = createPrisma([{ id: 'org-1' }, { id: 'org-2' }]);
 
-    const result = await new HrService(prisma as never).overview();
+    const organization = new HrOrganizationService(prisma as never);
+    const result = await new HrService(prisma as never, organization).overview();
 
     expect(result.statistics.totalEmployees).toBe(20);
     expect(prisma.organization.findUnique).toHaveBeenCalledWith({
@@ -56,5 +63,29 @@ describe('HrService', () => {
     });
     expect(prisma.employee.count).toHaveBeenCalledWith({ where: { organizationId: 'org-2' } });
     expect(prisma.organization.findMany).not.toHaveBeenCalled();
+  });
+
+  it('reflects employee status updates in the next dashboard overview', async () => {
+    vi.stubEnv('HR_ORGANIZATION_ID', '');
+    const prisma = createPrisma();
+    const employeeStatuses = ['ACTIVE', 'ACTIVE'];
+    prisma.employee.count.mockImplementation(async ({ where }: { where: { employmentStatus?: string; joiningDate?: unknown } }) => {
+      if (where.joiningDate) return 0;
+      return where.employmentStatus
+        ? employeeStatuses.filter((status) => status === where.employmentStatus).length
+        : employeeStatuses.length;
+    });
+    prisma.employee.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: { employmentStatus: string } }) => {
+      employeeStatuses[where.id === 'employee-2' ? 1 : 0] = data.employmentStatus;
+      return { id: where.id };
+    });
+    const organization = new HrOrganizationService(prisma as never);
+
+    await new EmployeeService(prisma as never, organization).updateStatus('employee-2', { employmentStatus: 'INACTIVE' });
+    const overview = await new HrService(prisma as never, organization).overview();
+
+    expect(overview.statistics.totalEmployees).toBe(2);
+    expect(overview.statistics.activeEmployees).toBe(1);
+    expect(overview.statistics.inactiveEmployees).toBe(1);
   });
 });

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Keycloak from 'keycloak-js';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import Highlights from './components/Highlights';
@@ -15,6 +15,10 @@ import DashboardLayout from './layouts/DashboardLayout';
 import PermissionGuard from './guards/PermissionGuard';
 import ModulePlaceholder from './components/dashboard/ModulePlaceholder';
 import HROverview from './modules/hr/pages/HROverview';
+import EmployeeList from './modules/hr/pages/EmployeeList';
+import EmployeeCreate from './modules/hr/pages/EmployeeCreate';
+import EmployeeDetails from './modules/hr/pages/EmployeeDetails';
+import EmployeeEdit from './modules/hr/pages/EmployeeEdit';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -278,9 +282,22 @@ function DashboardShell({ role }: { role: ApplicationRole }) {
   const isBase = location.pathname === base;
   return (
     <DashboardLayout role={role} permissions={auth.permissions} employeeName={auth.employeeName ?? undefined} onLogout={auth.logout}>
-      {isBase && role === 'HR' ? <HROverview /> : isBase ? <PlaceholderDashboard title={`${ROLE_LABELS[role]} Dashboard`} /> : <ModulePlaceholder role={role} />}
+      {role === 'HR' ? <HRDashboardContent isBase={isBase} /> : isBase ? <PlaceholderDashboard title={`${ROLE_LABELS[role]} Dashboard`} /> : <ModulePlaceholder role={role} />}
     </DashboardLayout>
   );
+}
+
+function HRDashboardContent({ isBase }: { isBase: boolean }) {
+  const employeeEdit = useMatch('/dashboard/hr/employees/:employeeId/edit');
+  const employeeDetails = useMatch('/dashboard/hr/employees/:employeeId');
+  const location = useLocation();
+
+  if (isBase) return <HROverview />;
+  if (location.pathname === '/dashboard/hr/employees') return <EmployeeList />;
+  if (location.pathname === '/dashboard/hr/employees/add') return <EmployeeCreate />;
+  if (employeeEdit?.params.employeeId) return <EmployeeEdit key={employeeEdit.params.employeeId} employeeId={employeeEdit.params.employeeId} />;
+  if (employeeDetails?.params.employeeId) return <EmployeeDetails key={employeeDetails.params.employeeId} employeeId={employeeDetails.params.employeeId} />;
+  return <ModulePlaceholder role="HR" />;
 }
 
 export default function App() {

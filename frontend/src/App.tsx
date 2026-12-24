@@ -27,6 +27,14 @@ import AttendanceOverview from './modules/hr/pages/AttendanceOverview';
 import AttendanceList from './modules/hr/pages/AttendanceList';
 import AttendanceMark from './modules/hr/pages/AttendanceMark';
 import EmployeeAttendanceHistory from './modules/hr/pages/EmployeeAttendanceHistory';
+import LeaveOverview from './modules/hr/pages/LeaveOverview';
+import LeaveRequestList from './modules/hr/pages/LeaveRequestList';
+import LeaveRequestCreate from './modules/hr/pages/LeaveRequestCreate';
+import LeaveRequestDetails from './modules/hr/pages/LeaveRequestDetails';
+import LeaveCalendarPage from './modules/hr/pages/LeaveCalendarPage';
+import LeaveBalanceManagement from './modules/hr/pages/LeaveBalanceManagement';
+import LeaveTypeManagement from './modules/hr/pages/LeaveTypeManagement';
+import EmployeeLeaveHistory from './modules/hr/pages/EmployeeLeaveHistory';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -298,11 +306,13 @@ function DashboardShell({ role }: { role: ApplicationRole }) {
 function HRDashboardContent({ isBase }: { isBase: boolean }) {
   const employeeEdit = useMatch('/dashboard/hr/employees/:employeeId/edit');
   const employeeAttendance = useMatch('/dashboard/hr/employees/:employeeId/attendance');
+  const employeeLeaveHistory = useMatch('/dashboard/hr/employees/:employeeId/leaves');
   const employeeDetails = useMatch('/dashboard/hr/employees/:employeeId');
   const departmentEdit = useMatch('/dashboard/hr/departments/:departmentId/edit');
   const departmentDetails = useMatch('/dashboard/hr/departments/:departmentId');
   const attendanceEdit = useMatch('/dashboard/hr/attendance/:attendanceId/edit');
   const attendanceHistory = useMatch('/dashboard/hr/attendance/history/:employeeId');
+  const leaveDetails = useMatch('/dashboard/hr/leaves/:leaveId');
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
@@ -311,6 +321,7 @@ function HRDashboardContent({ isBase }: { isBase: boolean }) {
   if (location.pathname === '/dashboard/hr/employees/add') return <EmployeeCreate />;
   if (employeeEdit?.params.employeeId) return <EmployeeEdit key={employeeEdit.params.employeeId} employeeId={employeeEdit.params.employeeId} />;
   if (employeeAttendance?.params.employeeId) return <EmployeeAttendanceHistory key={employeeAttendance.params.employeeId} employeeId={employeeAttendance.params.employeeId} />;
+  if (employeeLeaveHistory?.params.employeeId) return <EmployeeLeaveHistory key={employeeLeaveHistory.params.employeeId} employeeId={employeeLeaveHistory.params.employeeId} />;
   if (employeeDetails?.params.employeeId) return <EmployeeDetails key={employeeDetails.params.employeeId} employeeId={employeeDetails.params.employeeId} />;
   if (location.pathname === '/dashboard/hr/departments') return <DepartmentList />;
   if (location.pathname === '/dashboard/hr/departments/add') return <DepartmentCreate />;
@@ -324,6 +335,15 @@ function HRDashboardContent({ isBase }: { isBase: boolean }) {
   if (location.pathname === '/dashboard/hr/attendance/history') return <EmployeeAttendanceHistory />;
   if (attendanceHistory?.params.employeeId) return <EmployeeAttendanceHistory key={attendanceHistory.params.employeeId} employeeId={attendanceHistory.params.employeeId} />;
   if (attendanceEdit?.params.attendanceId) return <AttendanceMark key={attendanceEdit.params.attendanceId} attendanceId={attendanceEdit.params.attendanceId} />;
+  if (location.pathname === '/dashboard/hr/leaves' || location.pathname === '/dashboard/hr/leaves/overview') return <LeaveOverview />;
+  if (location.pathname === '/dashboard/hr/leaves/requests') return <LeaveRequestList />;
+  if (location.pathname === '/dashboard/hr/leaves/apply') return <LeaveRequestCreate />;
+  if (location.pathname === '/dashboard/hr/leaves/calendar') return <LeaveCalendarPage />;
+  if (location.pathname === '/dashboard/hr/leaves/balances') return <LeaveBalanceManagement />;
+  if (location.pathname === '/dashboard/hr/leaves/types') return <LeaveTypeManagement />;
+  if (leaveDetails?.params.leaveId && !['overview', 'requests', 'apply', 'calendar', 'balances', 'types'].includes(leaveDetails.params.leaveId)) {
+    return <LeaveRequestDetails key={leaveDetails.params.leaveId} id={leaveDetails.params.leaveId} />;
+  }
   return <ModulePlaceholder role="HR" />;
 }
 

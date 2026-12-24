@@ -6,11 +6,13 @@ import { EmployeeService } from './employee.service.js';
 import { DepartmentService } from './department.service.js';
 import { HrOrganizationService } from './hr-organization.service.js';
 import { AttendanceService } from './attendance.service.js';
+import { LeaveController } from './leave.controller.js';
+import { LeaveService } from './leave.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [AuthModule],
-  controllers: [HrController, AttendanceController],
-  providers: [HrService, EmployeeService, DepartmentService, AttendanceService, HrOrganizationService],
+  controllers: [HrController, AttendanceController, LeaveController],
+  providers: [HrService, EmployeeService, DepartmentService, AttendanceService, LeaveService, HrOrganizationService],
 })
 export class HrModule {}

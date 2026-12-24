@@ -4,13 +4,16 @@ import StatCard from '../../../components/dashboard/StatCard';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../../components/dashboard/DashboardStates';
 import { getHROverview } from '../api/hr.api';
 import { getAttendanceOverview } from '../api/attendance.api';
+import { getLeaveOverview } from '../api/leave.api';
 import type { AttendanceOverview } from '../types/attendance.types';
 import type { HROverview as HROverviewData } from '../types/hr.types';
+import type { LeaveOverview as LeaveOverviewData } from '../types/leave.types';
 
 export default function HROverview() {
   const auth = useAuth();
   const [data, setData] = useState<HROverviewData | null>(null);
   const [attendance, setAttendance] = useState<AttendanceOverview | null>(null);
+  const [leave, setLeave] = useState<LeaveOverviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -20,12 +23,14 @@ export default function HROverview() {
     try {
       await keycloak.updateToken(30);
       if (!keycloak.token) throw new Error('Keycloak did not provide an access token.');
-      const [overview, attendanceOverview] = await Promise.all([
+      const [overview, attendanceOverview, leaveOverview] = await Promise.all([
         getHROverview(keycloak.token),
         getAttendanceOverview(keycloak.token),
+        getLeaveOverview(keycloak.token),
       ]);
       setData(overview);
       setAttendance(attendanceOverview);
+      setLeave(leaveOverview);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load HR overview.');
     } finally {
@@ -37,7 +42,7 @@ export default function HROverview() {
 
   if (loading) return <LoadingSkeleton />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (!data || !attendance) return <EmptyState title="No HR data" message="No overview data was returned." />;
+  if (!data || !attendance || !leave) return <EmptyState title="No HR data" message="No overview data was returned." />;
 
   const stats = data.statistics;
   const maxDepartment = Math.max(1, ...data.departmentDistribution.map((row) => row.count));
@@ -51,7 +56,8 @@ export default function HROverview() {
       <section className="dashboard-stat-grid">
         <StatCard label="Total Employees" value={stats.totalEmployees} />
         <StatCard label="Active Employees" value={stats.activeEmployees} />
-        <StatCard label="On Leave" value={stats.onLeaveEmployees} tone="amber" />
+        <StatCard label="On Leave Today" value={leave.statistics.employeesOnLeaveToday} tone="amber" />
+        <StatCard label="Pending Leave Requests" value={leave.statistics.pendingRequests} tone="amber" />
         <StatCard label="New Joiners" value={stats.newEmployeesThisMonth} tone="blue" />
         <StatCard label="Departments" value={stats.activeDepartments} />
         <StatCard label="Inactive Employees" value={stats.inactiveEmployees} tone="rose" />

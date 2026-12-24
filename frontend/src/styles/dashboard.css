@@ -112,6 +112,62 @@
   .dashboard-welcome h2 { font-size:24px; }
 }
 
+.leave-page { position:relative; display:grid; gap:16px; }
+.leave-page .employee-form { margin-bottom:0; }
+.leave-page .employee-filters { grid-template-columns:repeat(4,minmax(150px,1fr)); }
+.leave-table { width:100%; min-width:1250px; border-collapse:collapse; font-size:12px; }
+.leave-table th,.leave-table td { padding:12px 14px; border-top:1px solid var(--dash-border); text-align:left; vertical-align:middle; }
+.leave-table th { background:#f9fbfc; color:var(--dash-muted); font-size:10px; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+.leave-table td { color:#354258; }
+.leave-table a { color:#13777b; font-weight:700; text-decoration:none; }
+.leave-table a:hover { text-decoration:underline; }
+.leave-status { display:inline-flex; align-items:center; border-radius:999px; padding:5px 9px; font-size:10px; font-weight:800; white-space:nowrap; }
+.leave-status-pending { background:#fff1d8; color:#95620c; }
+.leave-status-approved { background:#e4f6ec; color:#187546; }
+.leave-status-rejected { background:#ffe7e9; color:#a43f4d; }
+.leave-status-cancelled { background:#edf0f4; color:#5b6677; }
+.leave-filters { grid-template-columns:repeat(4,minmax(150px,1fr)); }
+.leave-balance-filters { grid-template-columns:repeat(3,minmax(150px,1fr)); }
+.leave-checkbox { display:flex !important; align-items:center; gap:9px !important; min-height:40px; }
+.leave-checkbox input { width:16px; min-height:16px; accent-color:var(--dash-teal); }
+.leave-duration { align-self:center; margin:0; color:var(--dash-muted); font-size:13px; }
+.leave-duration strong { color:var(--dash-text); }
+.leave-form-card { margin-bottom:0; }
+.leave-form-actions { gap:10px; padding:0 20px 18px; }
+.leave-adjustment { margin-top:16px; }
+.leave-type-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; }
+.leave-action-panel { display:flex; flex-wrap:wrap; gap:10px; padding:8px 20px 20px; }
+.leave-conflicts,.leave-history-table { margin-top:16px; }
+.leave-calendar-card { overflow:hidden; }
+.leave-calendar-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.leave-calendar-toolbar > div { display:flex; align-items:center; gap:12px; }
+.leave-calendar-toolbar h3 { min-width:170px; margin:0; text-align:center; }
+.leave-calendar-toolbar label,.leave-year-picker { display:flex; align-items:center; gap:8px; color:var(--dash-muted); font-size:12px; }
+.leave-calendar-toolbar select,.leave-year-picker input { min-height:36px; border:1px solid var(--dash-border); border-radius:8px; padding:6px 9px; background:#fff; color:var(--dash-text); }
+.leave-year-picker input { width:88px; }
+.leave-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border-top:1px solid var(--dash-border); border-left:1px solid var(--dash-border); }
+.leave-calendar-weekday { padding:10px 8px; background:#f8fafb; color:var(--dash-muted); font-size:11px; text-align:center; }
+.leave-calendar-day,.leave-calendar-blank { min-height:120px; padding:8px; border-top:1px solid var(--dash-border); border-right:1px solid var(--dash-border); }
+.leave-calendar-day { display:flex; flex-direction:column; gap:5px; font-size:11px; }
+.leave-calendar-day > strong { color:var(--dash-text); font-size:13px; }
+.leave-calendar-day > small { color:var(--dash-muted); }
+.leave-calendar-entry { display:flex; flex-direction:column; gap:2px; padding:4px 6px; border-left:3px solid var(--dash-teal); border-radius:4px; background:#f5f8fa; color:#354258; overflow:hidden; text-overflow:ellipsis; }
+.leave-calendar-entry small { color:var(--dash-muted); font-size:9px; }
+
+@media (max-width:900px) {
+  .leave-page .employee-filters,.leave-filters { grid-template-columns:repeat(2,minmax(130px,1fr)); }
+  .leave-calendar-day,.leave-calendar-blank { min-height:88px; padding:5px; }
+  .leave-calendar-entry { font-size:9px; }
+}
+@media (max-width:560px) {
+  .leave-page .employee-filters,.leave-filters,.leave-balance-filters { grid-template-columns:1fr; }
+  .leave-calendar-toolbar { align-items:flex-start; flex-direction:column; }
+  .leave-calendar-day,.leave-calendar-blank { min-height:60px; padding:3px; }
+  .leave-calendar-day > small,.leave-calendar-entry { display:none; }
+  .leave-calendar-day > strong { font-size:11px; }
+  .leave-calendar-weekday { padding:7px 2px; font-size:9px; }
+}
+
 .employee-page { position:relative; }
 .employee-page-heading { align-items:center; }
 .employee-page-actions { display:flex; align-items:center; gap:10px; }

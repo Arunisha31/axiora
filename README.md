@@ -108,6 +108,33 @@ sudo docker compose up -d frontend
 Plain HTTP authentication from a remote EC2 IP is not a secure-context PKCE deployment.
 Use HTTPS or localhost tunneling for sign-in.
 
+### Leave Management migration and reconciliation
+
+After pulling the Leave Management changes, back up PostgreSQL before applying the
+additive migration. These commands do not reset the database or remove Docker volumes:
+
+```bash
+cd ~/axiora
+git pull
+sudo docker compose up -d postgres
+sudo docker compose exec -T postgres pg_dump -U axiora -d axiora > "$HOME/axiora-before-leave-$(date +%Y%m%d-%H%M%S).sql"
+sudo docker compose build backend frontend
+sudo docker compose run --rm backend npm run prisma:migrate
+sudo docker compose up -d backend frontend
+sudo docker compose ps
+```
+
+Approved future leave is reconciled to attendance only when each date arrives. Run the
+idempotent reconciler after deployment and schedule it periodically (for example, every
+15 minutes) on the EC2 host:
+
+```bash
+sudo docker compose run --rm backend npm run leaves:reconcile
+```
+
+The command reports unresolved attendance conflicts and exits nonzero while conflicts
+remain; HR must resolve them in the leave request details page.
+
 ## Authentication notes
 
 - Keycloak owns credentials and password flows.

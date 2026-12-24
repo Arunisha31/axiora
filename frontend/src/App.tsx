@@ -12,6 +12,8 @@ import AccessDenied from './pages/AccessDenied';
 import RoleRequest from './pages/RoleRequest';
 import PlaceholderDashboard from './dashboards/PlaceholderDashboard';
 import DashboardLayout from './layouts/DashboardLayout';
+import PermissionGuard from './guards/PermissionGuard';
+import ModulePlaceholder from './components/dashboard/ModulePlaceholder';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -267,9 +269,15 @@ function OrganizationRegistrationPage() {
 
 function DashboardShell({ role }: { role: ApplicationRole }) {
   const auth = useAuth();
+  const location = useLocation();
+  const base = {
+    ORG_ADMIN: '/dashboard/admin', HR: '/dashboard/hr', RECEPTIONIST: '/dashboard/receptionist',
+    DOCTOR: '/dashboard/doctor', NURSE: '/dashboard/nurse', MANAGER: '/dashboard/manager',
+  }[role];
+  const isBase = location.pathname === base;
   return (
-    <DashboardLayout role={role} employeeName={auth.employeeName ?? undefined} onLogout={auth.logout}>
-      <PlaceholderDashboard title={`${ROLE_LABELS[role]} Dashboard`} />
+    <DashboardLayout role={role} permissions={auth.permissions} employeeName={auth.employeeName ?? undefined} onLogout={auth.logout}>
+      {isBase ? <PlaceholderDashboard title={`${ROLE_LABELS[role]} Dashboard`} /> : <ModulePlaceholder role={role} />}
     </DashboardLayout>
   );
 }
@@ -291,12 +299,12 @@ export default function App() {
           <Route path="/dashboard/doctor" element={<RoleGuard role="DOCTOR"><DashboardShell role="DOCTOR" /></RoleGuard>} />
           <Route path="/dashboard/nurse" element={<RoleGuard role="NURSE"><DashboardShell role="NURSE" /></RoleGuard>} />
           <Route path="/dashboard/manager" element={<RoleGuard role="MANAGER"><DashboardShell role="MANAGER" /></RoleGuard>} />
-          <Route path="/dashboard/admin/*" element={<RoleGuard role="ORG_ADMIN"><DashboardShell role="ORG_ADMIN" /></RoleGuard>} />
-          <Route path="/dashboard/hr/*" element={<RoleGuard role="HR"><DashboardShell role="HR" /></RoleGuard>} />
-          <Route path="/dashboard/receptionist/*" element={<RoleGuard role="RECEPTIONIST"><DashboardShell role="RECEPTIONIST" /></RoleGuard>} />
-          <Route path="/dashboard/doctor/*" element={<RoleGuard role="DOCTOR"><DashboardShell role="DOCTOR" /></RoleGuard>} />
-          <Route path="/dashboard/nurse/*" element={<RoleGuard role="NURSE"><DashboardShell role="NURSE" /></RoleGuard>} />
-          <Route path="/dashboard/manager/*" element={<RoleGuard role="MANAGER"><DashboardShell role="MANAGER" /></RoleGuard>} />
+          <Route path="/dashboard/admin/*" element={<RoleGuard role="ORG_ADMIN"><PermissionGuard role="ORG_ADMIN"><DashboardShell role="ORG_ADMIN" /></PermissionGuard></RoleGuard>} />
+          <Route path="/dashboard/hr/*" element={<RoleGuard role="HR"><PermissionGuard role="HR"><DashboardShell role="HR" /></PermissionGuard></RoleGuard>} />
+          <Route path="/dashboard/receptionist/*" element={<RoleGuard role="RECEPTIONIST"><PermissionGuard role="RECEPTIONIST"><DashboardShell role="RECEPTIONIST" /></PermissionGuard></RoleGuard>} />
+          <Route path="/dashboard/doctor/*" element={<RoleGuard role="DOCTOR"><PermissionGuard role="DOCTOR"><DashboardShell role="DOCTOR" /></PermissionGuard></RoleGuard>} />
+          <Route path="/dashboard/nurse/*" element={<RoleGuard role="NURSE"><PermissionGuard role="NURSE"><DashboardShell role="NURSE" /></PermissionGuard></RoleGuard>} />
+          <Route path="/dashboard/manager/*" element={<RoleGuard role="MANAGER"><PermissionGuard role="MANAGER"><DashboardShell role="MANAGER" /></PermissionGuard></RoleGuard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

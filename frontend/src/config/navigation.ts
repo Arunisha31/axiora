@@ -1,49 +1,90 @@
+import type { Permission } from './permissions';
 import type { ApplicationRole } from './roles';
 
 export type NavItem = {
+  id: string;
   label: string;
   path: string;
   icon: 'home' | 'people' | 'calendar' | 'patient' | 'medical' | 'nursing' | 'report' | 'settings';
+  order: number;
+  requiredPermissions?: readonly Permission[];
   children?: NavItem[];
 };
 
+const item = (
+  id: string,
+  label: string,
+  path: string,
+  icon: NavItem['icon'],
+  order: number,
+  requiredPermissions?: readonly Permission[],
+  children?: NavItem[],
+): NavItem => ({ id, label, path, icon, order, requiredPermissions, children });
+
 export const ROLE_NAVIGATION: Record<ApplicationRole, NavItem[]> = {
   ORG_ADMIN: [
-    { label: 'Overview', path: '/dashboard/admin', icon: 'home' },
-    { label: 'Employees', path: '/dashboard/admin/employees', icon: 'people' },
-    { label: 'Roles & Access', path: '/dashboard/admin/roles', icon: 'settings' },
-    { label: 'Organization', path: '/dashboard/admin/organization', icon: 'settings' },
+    item('admin-dashboard', 'Dashboard', '/dashboard/admin', 'home', 1),
+    item('admin-users', 'User Management', '/dashboard/admin/users', 'people', 2, ['employees.accounts']),
+    item('admin-roles', 'Role Management', '/dashboard/admin/roles', 'settings', 3, ['roles.manage']),
+    item('admin-departments', 'Department Management', '/dashboard/admin/departments', 'people', 4, ['organization.settings']),
+    item('admin-organization', 'Organization Settings', '/dashboard/admin/organization', 'settings', 5, ['organization.settings']),
+    item('admin-audit', 'Audit Logs', '/dashboard/admin/audit', 'report', 6, ['organization.settings']),
+    item('admin-system', 'System Settings', '/dashboard/admin/system', 'settings', 7, ['organization.settings']),
   ],
   HR: [
-    { label: 'Overview', path: '/dashboard/hr', icon: 'home' },
-    { label: 'Employees', path: '/dashboard/hr/employees', icon: 'people' },
-    { label: 'Attendance', path: '/dashboard/hr/attendance', icon: 'calendar' },
-    { label: 'Leave', path: '/dashboard/hr/leave', icon: 'calendar' },
-    { label: 'Payroll', path: '/dashboard/hr/payroll', icon: 'report' },
+    item('hr-dashboard', 'Dashboard', '/dashboard/hr', 'home', 1),
+    item('hr-employees', 'Employee Management', '/dashboard/hr/employees', 'people', 2, ['employees.manage'], [
+      item('hr-employees-all', 'All Employees', '/dashboard/hr/employees', 'people', 1, ['employees.manage']),
+      item('hr-employees-add', 'Add Employee', '/dashboard/hr/employees/add', 'people', 2, ['employees.manage']),
+      item('hr-departments', 'Departments', '/dashboard/hr/departments', 'people', 3, ['employees.manage']),
+    ]),
+    item('hr-attendance', 'Attendance', '/dashboard/hr/attendance', 'calendar', 3, ['attendance.manage']),
+    item('hr-leave', 'Leave Management', '/dashboard/hr/leave', 'calendar', 4, ['leave.manage']),
+    item('hr-payroll', 'Payroll', '/dashboard/hr/payroll', 'report', 5, ['payroll.manage']),
+    item('hr-reports', 'HR Reports', '/dashboard/hr/reports', 'report', 6, ['employees.manage']),
   ],
   RECEPTIONIST: [
-    { label: 'Overview', path: '/dashboard/receptionist', icon: 'home' },
-    { label: 'Patients', path: '/dashboard/receptionist/patient-registration', icon: 'patient' },
-    { label: 'Appointments', path: '/dashboard/receptionist/appointments', icon: 'calendar' },
-    { label: 'Patient queue', path: '/dashboard/receptionist/queue', icon: 'people' },
+    item('reception-dashboard', 'Dashboard', '/dashboard/receptionist', 'home', 1),
+    item('reception-patients', 'Patient Management', '/dashboard/receptionist/patients', 'patient', 2, ['patients.register'], [
+      item('reception-register', 'Register Patient', '/dashboard/receptionist/patients/register', 'patient', 1, ['patients.register']),
+      item('reception-directory', 'Patient Directory', '/dashboard/receptionist/patients/directory', 'patient', 2, ['patients.register']),
+    ]),
+    item('reception-appointments', 'Appointments', '/dashboard/receptionist/appointments', 'calendar', 3, ['appointments.manage'], [
+      item('reception-book', 'Book Appointment', '/dashboard/receptionist/appointments/book', 'calendar', 1, ['appointments.manage']),
+      item('reception-schedule', 'Appointment Schedule', '/dashboard/receptionist/appointments/schedule', 'calendar', 2, ['appointments.manage']),
+    ]),
+    item('reception-queue', 'Patient Queue', '/dashboard/receptionist/queue', 'people', 4, ['patient.queue.manage']),
+    item('reception-checkin', 'Patient Check-in', '/dashboard/receptionist/check-in', 'patient', 5, ['patient.queue.manage']),
+    item('reception-reports', 'Reception Reports', '/dashboard/receptionist/reports', 'report', 6, ['appointments.manage']),
   ],
   DOCTOR: [
-    { label: 'Overview', path: '/dashboard/doctor', icon: 'home' },
-    { label: 'Assigned patients', path: '/dashboard/doctor/patients', icon: 'patient' },
-    { label: 'Consultations', path: '/dashboard/doctor/consultations', icon: 'medical' },
-    { label: 'Medical records', path: '/dashboard/doctor/records', icon: 'medical' },
+    item('doctor-dashboard', 'Dashboard', '/dashboard/doctor', 'home', 1),
+    item('doctor-patients', 'My Patients', '/dashboard/doctor/patients', 'patient', 2, ['assigned-patients.manage']),
+    item('doctor-appointments', 'Appointments', '/dashboard/doctor/appointments', 'calendar', 3, ['consultations.manage']),
+    item('doctor-consultations', 'Consultations', '/dashboard/doctor/consultations', 'medical', 4, ['consultations.manage']),
+    item('doctor-records', 'Medical Records', '/dashboard/doctor/records', 'medical', 5, ['medical-records.manage']),
+    item('doctor-prescriptions', 'Prescriptions', '/dashboard/doctor/prescriptions', 'medical', 6, ['prescriptions.manage']),
+    item('doctor-schedule', 'My Schedule', '/dashboard/doctor/schedule', 'calendar', 7, ['consultations.manage']),
   ],
   NURSE: [
-    { label: 'Overview', path: '/dashboard/nurse', icon: 'home' },
-    { label: 'Assigned patients', path: '/dashboard/nurse/patients', icon: 'patient' },
-    { label: 'Vital signs', path: '/dashboard/nurse/vitals', icon: 'nursing' },
-    { label: 'Tasks', path: '/dashboard/nurse/tasks', icon: 'calendar' },
-    { label: 'Wards', path: '/dashboard/nurse/wards', icon: 'nursing' },
+    item('nurse-dashboard', 'Dashboard', '/dashboard/nurse', 'home', 1),
+    item('nurse-patients', 'Assigned Patients', '/dashboard/nurse/patients', 'patient', 2, ['assigned-patients.manage']),
+    item('nurse-vitals', 'Vital Signs', '/dashboard/nurse/vitals', 'nursing', 3, ['vital-signs.manage']),
+    item('nurse-tasks', 'Nursing Tasks', '/dashboard/nurse/tasks', 'nursing', 4, ['nursing-tasks.manage']),
+    item('nurse-wards', 'Ward Management', '/dashboard/nurse/wards', 'nursing', 5, ['ward.manage']),
+    item('nurse-medication', 'Medication Administration', '/dashboard/nurse/medication', 'medical', 6, ['nursing-tasks.manage']),
+    item('nurse-schedule', 'Shift Schedule', '/dashboard/nurse/schedule', 'calendar', 7, ['nursing-tasks.manage']),
   ],
   MANAGER: [
-    { label: 'Overview', path: '/dashboard/manager', icon: 'home' },
-    { label: 'Analytics', path: '/dashboard/manager/analytics', icon: 'report' },
-    { label: 'Departments', path: '/dashboard/manager/departments', icon: 'people' },
-    { label: 'Operations', path: '/dashboard/manager/operations', icon: 'settings' },
+    item('manager-dashboard', 'Dashboard', '/dashboard/manager', 'home', 1),
+    item('manager-department', 'Department Overview', '/dashboard/manager/departments', 'people', 2, ['departments.manage']),
+    item('manager-staff', 'Staff Overview', '/dashboard/manager/staff', 'people', 3, ['departments.manage']),
+    item('manager-operations', 'Hospital Operations', '/dashboard/manager/operations', 'settings', 4, ['operations.manage']),
+    item('manager-reports', 'Reports', '/dashboard/manager/reports', 'report', 5, ['reports.view']),
+    item('manager-analytics', 'Analytics', '/dashboard/manager/analytics', 'report', 6, ['reports.view']),
   ],
 };
+
+export function flattenNavigation(items: readonly NavItem[]): NavItem[] {
+  return items.flatMap((nav) => [nav, ...(nav.children ? flattenNavigation(nav.children) : [])]);
+}

@@ -96,6 +96,7 @@ export default function EmployeeDetails({ employeeId }: { employeeId: string }) 
           <p>{employee.employeeCode} · {employee.designation}</p>
         </div>
         <div className="employee-page-actions">
+          <Link className="employee-secondary-button" to={`/dashboard/hr/employees/${employee.id}/attendance`}>Attendance history</Link>
           <button className="employee-secondary-button" type="button" onClick={() => void changeStatus()}>
             {employee.employmentStatus === 'INACTIVE' ? 'Reactivate' : 'Deactivate'}
           </button>

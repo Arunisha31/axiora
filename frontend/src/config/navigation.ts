@@ -38,7 +38,12 @@ export const ROLE_NAVIGATION: Record<ApplicationRole, NavItem[]> = {
       item('hr-employees-add', 'Add Employee', '/dashboard/hr/employees/add', 'people', 2, ['employees.manage']),
       item('hr-departments', 'Department Management', '/dashboard/hr/departments', 'people', 3, ['employees.manage']),
     ]),
-    item('hr-attendance', 'Attendance', '/dashboard/hr/attendance', 'calendar', 3, ['attendance.manage']),
+    item('hr-attendance', 'Attendance', '/dashboard/hr/attendance/overview', 'calendar', 3, ['attendance.manage'], [
+      item('hr-attendance-overview', 'Attendance Overview', '/dashboard/hr/attendance/overview', 'calendar', 1, ['attendance.manage']),
+      item('hr-attendance-daily', 'Daily Attendance', '/dashboard/hr/attendance/daily', 'calendar', 2, ['attendance.manage']),
+      item('hr-attendance-mark', 'Mark Attendance', '/dashboard/hr/attendance/mark', 'calendar', 3, ['attendance.manage']),
+      item('hr-attendance-history', 'Attendance History', '/dashboard/hr/attendance/history', 'calendar', 4, ['attendance.manage']),
+    ]),
     item('hr-leave', 'Leave Management', '/dashboard/hr/leave', 'calendar', 4, ['leave.manage']),
     item('hr-payroll', 'Payroll', '/dashboard/hr/payroll', 'report', 5, ['payroll.manage']),
     item('hr-reports', 'HR Reports', '/dashboard/hr/reports', 'report', 6, ['employees.manage']),

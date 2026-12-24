@@ -3,11 +3,14 @@ import { keycloak, useAuth } from '../../../App';
 import StatCard from '../../../components/dashboard/StatCard';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../../components/dashboard/DashboardStates';
 import { getHROverview } from '../api/hr.api';
+import { getAttendanceOverview } from '../api/attendance.api';
+import type { AttendanceOverview } from '../types/attendance.types';
 import type { HROverview as HROverviewData } from '../types/hr.types';
 
 export default function HROverview() {
   const auth = useAuth();
   const [data, setData] = useState<HROverviewData | null>(null);
+  const [attendance, setAttendance] = useState<AttendanceOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -17,7 +20,12 @@ export default function HROverview() {
     try {
       await keycloak.updateToken(30);
       if (!keycloak.token) throw new Error('Keycloak did not provide an access token.');
-      setData(await getHROverview(keycloak.token));
+      const [overview, attendanceOverview] = await Promise.all([
+        getHROverview(keycloak.token),
+        getAttendanceOverview(keycloak.token),
+      ]);
+      setData(overview);
+      setAttendance(attendanceOverview);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load HR overview.');
     } finally {
@@ -29,7 +37,7 @@ export default function HROverview() {
 
   if (loading) return <LoadingSkeleton />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (!data) return <EmptyState title="No HR data" message="No overview data was returned." />;
+  if (!data || !attendance) return <EmptyState title="No HR data" message="No overview data was returned." />;
 
   const stats = data.statistics;
   const maxDepartment = Math.max(1, ...data.departmentDistribution.map((row) => row.count));
@@ -47,6 +55,15 @@ export default function HROverview() {
         <StatCard label="New Joiners" value={stats.newEmployeesThisMonth} tone="blue" />
         <StatCard label="Departments" value={stats.activeDepartments} />
         <StatCard label="Inactive Employees" value={stats.inactiveEmployees} tone="rose" />
+        <StatCard label="Present Today" value={attendance.statistics.present} />
+        <StatCard label="Absent Today" value={attendance.statistics.absent} tone="rose" />
+        <StatCard label="Not Yet Marked" value={attendance.statistics.notMarked} tone="amber" />
+        <StatCard
+          label="Attendance Today"
+          value={`${attendance.statistics.attendancePercentage}%`}
+          detail="Half-days = 0.5; excludes leave, week-off and holidays."
+          tone="blue"
+        />
       </section>
       <section className="hr-chart-grid">
         <article className="dashboard-card"><header><h3>Employees by department</h3></header>{data.departmentDistribution.length ? <div className="hr-bars">{data.departmentDistribution.map((row) => <div key={row.departmentId}><span>{row.departmentName}</span><i><b style={{ width: `${(row.count / maxDepartment) * 100}%` }} /></i><strong>{row.count}</strong></div>)}</div> : <EmptyState title="No department data" message="No employees are assigned to departments." />}</article>

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Keycloak from 'keycloak-js';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import Highlights from './components/Highlights';
@@ -23,6 +23,10 @@ import DepartmentList from './modules/hr/pages/DepartmentList';
 import DepartmentCreate from './modules/hr/pages/DepartmentCreate';
 import DepartmentDetails from './modules/hr/pages/DepartmentDetails';
 import DepartmentEdit from './modules/hr/pages/DepartmentEdit';
+import AttendanceOverview from './modules/hr/pages/AttendanceOverview';
+import AttendanceList from './modules/hr/pages/AttendanceList';
+import AttendanceMark from './modules/hr/pages/AttendanceMark';
+import EmployeeAttendanceHistory from './modules/hr/pages/EmployeeAttendanceHistory';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -293,20 +297,33 @@ function DashboardShell({ role }: { role: ApplicationRole }) {
 
 function HRDashboardContent({ isBase }: { isBase: boolean }) {
   const employeeEdit = useMatch('/dashboard/hr/employees/:employeeId/edit');
+  const employeeAttendance = useMatch('/dashboard/hr/employees/:employeeId/attendance');
   const employeeDetails = useMatch('/dashboard/hr/employees/:employeeId');
   const departmentEdit = useMatch('/dashboard/hr/departments/:departmentId/edit');
   const departmentDetails = useMatch('/dashboard/hr/departments/:departmentId');
+  const attendanceEdit = useMatch('/dashboard/hr/attendance/:attendanceId/edit');
+  const attendanceHistory = useMatch('/dashboard/hr/attendance/history/:employeeId');
   const location = useLocation();
+  const [searchParams] = useSearchParams();
 
   if (isBase) return <HROverview />;
   if (location.pathname === '/dashboard/hr/employees') return <EmployeeList />;
   if (location.pathname === '/dashboard/hr/employees/add') return <EmployeeCreate />;
   if (employeeEdit?.params.employeeId) return <EmployeeEdit key={employeeEdit.params.employeeId} employeeId={employeeEdit.params.employeeId} />;
+  if (employeeAttendance?.params.employeeId) return <EmployeeAttendanceHistory key={employeeAttendance.params.employeeId} employeeId={employeeAttendance.params.employeeId} />;
   if (employeeDetails?.params.employeeId) return <EmployeeDetails key={employeeDetails.params.employeeId} employeeId={employeeDetails.params.employeeId} />;
   if (location.pathname === '/dashboard/hr/departments') return <DepartmentList />;
   if (location.pathname === '/dashboard/hr/departments/add') return <DepartmentCreate />;
   if (departmentEdit?.params.departmentId) return <DepartmentEdit key={departmentEdit.params.departmentId} departmentId={departmentEdit.params.departmentId} />;
   if (departmentDetails?.params.departmentId) return <DepartmentDetails key={departmentDetails.params.departmentId} departmentId={departmentDetails.params.departmentId} />;
+  if (location.pathname === '/dashboard/hr/attendance' || location.pathname === '/dashboard/hr/attendance/overview') return <AttendanceOverview />;
+  if (location.pathname === '/dashboard/hr/attendance/daily') return <AttendanceList />;
+  if (location.pathname === '/dashboard/hr/attendance/mark') {
+    return <AttendanceMark employeeId={searchParams.get('employeeId') ?? undefined} initialDate={searchParams.get('date') ?? undefined} />;
+  }
+  if (location.pathname === '/dashboard/hr/attendance/history') return <EmployeeAttendanceHistory />;
+  if (attendanceHistory?.params.employeeId) return <EmployeeAttendanceHistory key={attendanceHistory.params.employeeId} employeeId={attendanceHistory.params.employeeId} />;
+  if (attendanceEdit?.params.attendanceId) return <AttendanceMark key={attendanceEdit.params.attendanceId} attendanceId={attendanceEdit.params.attendanceId} />;
   return <ModulePlaceholder role="HR" />;
 }
 

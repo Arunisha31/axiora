@@ -21,5 +21,12 @@ describe('role navigation', () => {
     const hrEmployees = ROLE_NAVIGATION.HR.find((item) => item.id === 'hr-employees');
     expect(hrEmployees?.children?.some((child) => child.requiredPermissions?.includes('employees.manage'))).toBe(true);
     expect(hrEmployees?.children?.some((child) => child.label === 'Department Management')).toBe(true);
+    const hrAttendance = ROLE_NAVIGATION.HR.find((item) => item.id === 'hr-attendance');
+    expect(hrAttendance?.children?.map((child) => child.label)).toEqual([
+      'Attendance Overview',
+      'Daily Attendance',
+      'Mark Attendance',
+      'Attendance History',
+    ]);
   });
 });

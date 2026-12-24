@@ -56,6 +56,7 @@ services:
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/axiora/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: axiora-backend
       HR_ORGANIZATION_ID: ${HR_ORGANIZATION_ID:-}
+      ATTENDANCE_TIME_ZONE: ${ATTENDANCE_TIME_ZONE:-Asia/Kolkata}
     ports:
       - "3000:3000"
     depends_on:

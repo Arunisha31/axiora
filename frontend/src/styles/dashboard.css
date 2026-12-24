@@ -187,13 +187,68 @@
 .department-profile-grid { margin-bottom:16px; }
 .department-employee-directory { overflow:hidden; }
 .department-employee-table { min-width:900px; }
+.attendance-page { position:relative; }
+.attendance-page-heading { align-items:center; }
+.attendance-stat-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.attendance-filters { grid-template-columns:repeat(4,minmax(150px,1fr)); }
+.attendance-table { min-width:1450px; }
+.attendance-status { display:inline-flex; align-items:center; border-radius:999px; padding:5px 9px; font-size:10px; font-weight:800; white-space:nowrap; }
+.attendance-status-present { background:#e4f6ec; color:#187546; }
+.attendance-status-absent { background:#ffe7e9; color:#a43f4d; }
+.attendance-status-late { background:#fff1d8; color:#95620c; }
+.attendance-status-half_day { background:#e6efff; color:#315fa8; }
+.attendance-status-on_leave { background:#f3eaff; color:#72459b; }
+.attendance-status-week_off { background:#edf0f4; color:#596678; }
+.attendance-status-holiday { background:#e2f2f5; color:#267080; }
+.attendance-status-not_marked { background:#f4f0e8; color:#75613f; }
+.attendance-selection-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding:0 20px 16px; }
+.attendance-average-card { padding-bottom:22px; }
+.attendance-average-card > strong { display:block; padding:8px 20px; color:var(--dash-teal); font-size:32px; }
+.attendance-chart-grid .hr-bars > div { grid-template-columns:minmax(90px,1fr) 2fr minmax(110px,1fr); }
+.attendance-recent-card { margin-top:16px; overflow:hidden; }
+.attendance-modal-backdrop { position:fixed; z-index:70; inset:0; display:grid; place-items:center; padding:20px; background:rgba(15,23,42,.48); }
+.attendance-bulk-modal { width:min(620px,100%); max-height:calc(100vh - 40px); overflow:auto; border:1px solid var(--dash-border); border-radius:14px; background:#fff; box-shadow:0 20px 65px rgba(23,40,63,.24); }
+.attendance-bulk-modal > header { padding:20px; border-bottom:1px solid var(--dash-border); }
+.attendance-bulk-modal > header h3 { margin:0 0 5px; }
+.attendance-bulk-modal > header p { margin:0; color:var(--dash-muted); font-size:13px; }
+.attendance-bulk-modal > form { padding:20px; }
+.attendance-modal-actions { grid-column:1/-1; display:flex; justify-content:flex-end; gap:8px; }
+.attendance-help { color:var(--dash-muted); font-size:11px; font-weight:400; }
+.attendance-calendar-card { margin-bottom:16px; overflow:hidden; }
+.attendance-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; padding:10px 18px 20px; }
+.attendance-calendar-weekday { padding:5px; color:var(--dash-muted); text-align:center; font-size:11px; font-weight:800; }
+.attendance-calendar-cell { min-height:84px; display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:7px; border:1px solid var(--dash-border); border-radius:8px; background:#fff; }
+.attendance-calendar-cell > strong { color:var(--dash-text); font-size:12px; }
+.attendance-calendar-cell .attendance-status { padding:3px 6px; font-size:9px; }
+.attendance-calendar-cell a { color:#13777b; font-size:10px; font-weight:700; text-decoration:none; }
+.attendance-calendar-cell small { color:var(--dash-muted); font-size:10px; }
+.attendance-calendar-empty { min-height:0; border:0; background:transparent; }
+.attendance-calendar-not_marked { background:#faf8f3; }
+.attendance-calendar-present { background:#f2fbf6; }
+.attendance-calendar-absent { background:#fff5f5; }
+.attendance-calendar-history-records { margin-top:16px; overflow:hidden; }
+.attendance-history-records { margin-top:16px; overflow:hidden; }
+.attendance-history-directory { overflow:hidden; }
+.attendance-history-directory > label { display:grid; gap:7px; margin:18px 20px; color:#435168; font-size:12px; font-weight:700; }
+.attendance-history-directory input { min-height:40px; border:1px solid var(--dash-border); border-radius:8px; padding:8px 10px; font:inherit; }
+.attendance-page .employee-page-actions > label { display:grid; gap:5px; color:var(--dash-muted); font-size:11px; }
+.attendance-page .employee-page-actions select { min-height:38px; border:1px solid var(--dash-border); border-radius:8px; background:#fff; padding:0 9px; color:var(--dash-text); }
 @media (max-width:1000px) {
   .employee-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .attendance-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .attendance-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:700px) {
   .employee-page-heading { align-items:flex-start; flex-direction:column; }
   .employee-directory-header { padding-bottom:16px !important; }
   .employee-filters { grid-template-columns:1fr; }
+  .attendance-filters { grid-template-columns:1fr; }
+  .attendance-page .employee-page-actions { align-items:stretch; flex-direction:column; }
+  .attendance-selection-actions { justify-content:flex-start; padding-left:16px; padding-right:16px; }
+  .attendance-calendar-grid { gap:3px; padding:8px; }
+  .attendance-calendar-cell { min-height:62px; padding:4px; }
+  .attendance-calendar-cell .attendance-status { font-size:0; }
+  .attendance-calendar-cell .attendance-status::first-letter { font-size:9px; }
   .department-filters { grid-template-columns:1fr; }
   .employee-form-grid,.employee-profile-grid { grid-template-columns:1fr; }
   .employee-form-wide { grid-column:auto; }

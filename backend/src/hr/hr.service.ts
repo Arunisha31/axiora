@@ -59,7 +59,6 @@ export class HrService {
       })),
       recentEmployees: recent,
       unavailable: {
-        attendanceStatistics: 'Module unavailable',
         pendingLeaveRequests: 'Module unavailable',
       },
     };

@@ -29,6 +29,7 @@ type AuthContextValue = {
   authError: string | null;
   roles: ApplicationRole[];
   rolesReady: boolean;
+  rolesError: string | null;
   permissions: string[];
   activeRole: ApplicationRole | null;
   selectRole: (role: ApplicationRole) => void;
@@ -44,6 +45,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [roles, setRoles] = useState<ApplicationRole[]>([]);
   const [rolesReady, setRolesReady] = useState(false);
+  const [rolesError, setRolesError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [activeRole, setActiveRole] = useState<ApplicationRole | null>(() => {
     const stored = sessionStorage.getItem('axiora-active-role');
@@ -88,6 +90,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!authenticated) return;
     setRolesReady(false);
+    setRolesError(null);
     void fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'}/auth/me`, {
       headers: { Authorization: `Bearer ${keycloak.token}` },
     })
@@ -100,9 +103,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
         setPermissions(Array.isArray(profile?.permissions) ? profile.permissions : []);
         setRolesReady(true);
       })
-      .catch(() => {
+      .catch((error) => {
         setRoles([]);
         setPermissions([]);
+        setRolesError(error instanceof Error ? error.message : 'Unable to verify application roles.');
         setRolesReady(true);
       });
   }, [authenticated]);
@@ -134,14 +138,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(() => ({
     ready, authenticated, login, logout, ensureSession, authError,
-    rolesReady,
+    rolesReady, rolesError,
     roles, permissions, activeRole,
     selectRole: (role) => {
       if (!roles.includes(role)) return;
       sessionStorage.setItem('axiora-active-role', role);
       setActiveRole(role);
     },
-  }), [ready, authenticated, login, logout, ensureSession, authError, rolesReady, roles, permissions, activeRole]);
+  }), [ready, authenticated, login, logout, ensureSession, authError, rolesReady, rolesError, roles, permissions, activeRole]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -220,7 +224,8 @@ function DashboardRouter() {
     }
   }, [auth.roles, auth.activeRole, auth.selectRole]);
   if (!auth.rolesReady) return <main className="page-state">Verifying application role...</main>;
-  if (auth.roles.length === 0) return <Navigate to="/access-denied" replace />;
+  if (auth.rolesError) return <Navigate to="/role-request" replace />;
+  if (auth.roles.length === 0) return <Navigate to="/role-request" replace />;
   if (auth.roles.length === 1) {
     if (auth.activeRole !== auth.roles[0]) return <main className="page-state">Selecting assigned role...</main>;
     return <Navigate to={ROLE_DASHBOARD_PATH[auth.roles[0]]} replace />;

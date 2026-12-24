@@ -29,6 +29,8 @@ type AuthContextValue = {
   organizations: Array<{ id: string; name: string }>;
   activeOrganizationId: string | null;
   selectOrganization: (id: string) => void;
+  organizationsReady: boolean;
+  organizationsError: string | null;
   roles: ApplicationRole[];
   permissions: string[];
   activeRole: ApplicationRole | null;
@@ -44,6 +46,8 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [organizations, setOrganizations] = useState<Array<{ id: string; name: string }>>([]);
+  const [organizationsReady, setOrganizationsReady] = useState(false);
+  const [organizationsError, setOrganizationsError] = useState<string | null>(null);
   const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(sessionStorage.getItem('axiora-active-organization'));
   const [roles, setRoles] = useState<ApplicationRole[]>([]);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -89,21 +93,37 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!authenticated) return;
+    setOrganizationsReady(false);
+    setOrganizationsError(null);
     void fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'}/auth/me`, {
       headers: { Authorization: `Bearer ${keycloak.token}` },
     })
-      .then((response) => (response.ok ? response.json() : null))
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Authentication profile request failed (${response.status})`);
+        return response.json();
+      })
       .then((profile) => {
         setOrganizations(profile?.organizations ?? []);
         setRoles(Array.isArray(profile?.roles) ? profile.roles.filter(isApplicationRole) : []);
         setPermissions(Array.isArray(profile?.permissions) ? profile.permissions : []);
+        setOrganizationsReady(true);
       })
-      .catch(() => {
+      .catch((error) => {
         setOrganizations([]);
         setRoles([]);
         setPermissions([]);
+        setOrganizationsReady(true);
+        setOrganizationsError(error instanceof Error ? error.message : 'Unable to load organization memberships.');
       });
   }, [authenticated]);
+
+  useEffect(() => {
+    if (!organizationsReady) return;
+    if (activeOrganizationId && !organizations.some((organization) => organization.id === activeOrganizationId)) {
+      sessionStorage.removeItem('axiora-active-organization');
+      setActiveOrganizationId(null);
+    }
+  }, [organizationsReady, organizations, activeOrganizationId]);
 
   useEffect(() => {
     if (activeRole && !roles.includes(activeRole)) {
@@ -132,7 +152,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(() => ({
     ready, authenticated, login, logout, ensureSession, authError, organizations,
-    activeOrganizationId,
+    activeOrganizationId, organizationsReady, organizationsError,
     selectOrganization: (id) => {
       sessionStorage.setItem('axiora-active-organization', id);
       setActiveOrganizationId(id);
@@ -143,7 +163,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
       sessionStorage.setItem('axiora-active-role', role);
       setActiveRole(role);
     },
-  }), [ready, authenticated, login, logout, ensureSession, authError, organizations, activeOrganizationId, roles, permissions, activeRole]);
+  }), [ready, authenticated, login, logout, ensureSession, authError, organizations, organizationsReady, organizationsError, activeOrganizationId, roles, permissions, activeRole]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -201,13 +221,43 @@ function RoleGuard({ role, children }: { role: ApplicationRole; children: ReactN
 
 function OrganizationSelectionPage() {
   const auth = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!auth.authenticated) return;
+    if (!auth.organizationsReady || auth.organizationsError) return;
+    if (auth.organizations.length === 1) {
+      auth.selectOrganization(auth.organizations[0].id);
+      navigate('/dashboard', { replace: true });
+    }
+  }, [auth.authenticated, auth.organizationsReady, auth.organizationsError, auth.organizations, auth.selectOrganization, navigate]);
   if (!auth.authenticated) return <Navigate to="/login" replace />;
+  if (!auth.organizationsReady) return <main className="page-state">Loading organizations...</main>;
+  if (auth.organizationsError) {
+    return (
+      <main className="auth-card organization-selection">
+        <h1>Organization unavailable</h1>
+        <p>AXIORA could not verify your organization memberships. Contact an administrator or try again.</p>
+      </main>
+    );
+  }
+  if (auth.organizations.length === 0) {
+    return (
+      <main className="auth-card organization-selection">
+        <h1>No organization membership</h1>
+        <p>No verified organization memberships are available. Contact your AXIORA organization administrator or account administrator to be assigned.</p>
+        <button type="button" onClick={auth.logout}>Sign out</button>
+      </main>
+    );
+  }
+  if (auth.organizations.length === 1) return <main className="page-state">Opening your organization...</main>;
   return (
-    <main className="auth-card">
+    <main className="auth-card organization-selection">
       <h1>Select organization</h1>
-      {auth.organizations.length === 0 && <p>No verified organization memberships are available.</p>}
       {auth.organizations.map((organization) => (
-        <button key={organization.id} onClick={() => auth.selectOrganization(organization.id)}>{organization.name}</button>
+        <button key={organization.id} onClick={() => {
+          auth.selectOrganization(organization.id);
+          navigate('/dashboard', { replace: true });
+        }}>{organization.name}</button>
       ))}
     </main>
   );

@@ -47,6 +47,29 @@ Development URLs:
 
 The Keycloak realm and bootstrap users are development-only. Configure production identities, secrets, HTTPS, themes, and policies separately.
 
+## Development organization and role seed
+
+After PostgreSQL and Keycloak are running and the Prisma schema has been applied, seed the demo organization and development accounts without deleting any database or Keycloak data:
+
+```powershell
+cd backend
+$env:KEYCLOAK_ADMIN="admin"
+$env:KEYCLOAK_ADMIN_PASSWORD="admin-dev-only"
+$env:AXIORA_DEV_PASSWORD="<development-only-password>"
+npm run seed:development
+```
+
+The seed creates or uses the following development usernames, assigns exactly one AXIORA realm role to each, creates `AXIORA General Hospital`, and creates verified Prisma memberships:
+
+- `axiora.admin` - `ORG_ADMIN`
+- `axiora.hr` - `HR`
+- `axiora.receptionist` - `RECEPTIONIST`
+- `axiora.doctor` - `DOCTOR`
+- `axiora.nurse` - `NURSE`
+- `axiora.manager` - `MANAGER`
+
+Use `AXIORA_DEV_PASSWORD` for their development password. These accounts are development-only and must not be used in production. The seed never grants a role to a newly registered or unknown user; application roles and organization memberships are explicitly provisioned.
+
 ## Docker Compose deployment on EC2
 
 From the repository directory on Ubuntu EC2:

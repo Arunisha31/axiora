@@ -205,6 +205,28 @@ footer .brand { color:#fff; }
   .auth-loading-brand, .auth-loading-spinner, .auth-loading-progress span { animation-duration: 2.5s; }
 }
 .auth-card { display:grid; gap:12px; }
+.organization-selection {
+  width: min(620px, calc(100% - 32px));
+  background: #fff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  padding: 40px;
+}
+.organization-selection h1 {
+  margin: 0 0 8px;
+  color: #0f172a;
+  font-size: 32px;
+  line-height: 1.15;
+}
+.organization-selection p {
+  margin: 0 0 8px;
+  color: #475569;
+  line-height: 1.65;
+}
+.organization-selection button {
+  min-height: 44px;
+  text-align: left;
+}
 .auth-card button, .dashboard button { border:0; border-radius:8px; background:#18a7ae; color:#fff; padding:10px 16px; cursor:pointer; }
 .registration-status { min-height:100vh; background:#e8f7f7; padding:32px; }
 .registration-status-brand { color:#0f172a; text-decoration:none; font-size:18px; font-weight:850; letter-spacing:.12em; }

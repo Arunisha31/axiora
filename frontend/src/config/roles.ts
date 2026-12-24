@@ -36,6 +36,15 @@ export const ROLE_PRIORITY: readonly ApplicationRole[] = [
   'MANAGER',
 ];
 
+export const ROLE_PERMISSIONS: Record<ApplicationRole, readonly string[]> = {
+  ORG_ADMIN: ['employees.accounts', 'roles.manage', 'organization.settings'],
+  HR: ['employees.manage', 'attendance.manage', 'leave.manage', 'payroll.manage'],
+  RECEPTIONIST: ['patients.register', 'appointments.manage', 'patient.queue.manage'],
+  DOCTOR: ['assigned-patients.manage', 'medical-records.manage', 'prescriptions.manage', 'consultations.manage'],
+  NURSE: ['assigned-patients.manage', 'vital-signs.manage', 'nursing-tasks.manage', 'ward.manage'],
+  MANAGER: ['reports.view', 'departments.manage', 'operations.manage'],
+};
+
 export function isApplicationRole(role: unknown): role is ApplicationRole {
   return typeof role === 'string' && (APPLICATION_ROLES as readonly string[]).includes(role);
 }

@@ -9,29 +9,20 @@ export const APPLICATION_ROLES = [
 
 export type ApplicationRole = (typeof APPLICATION_ROLES)[number];
 export type Permission =
-  | 'employees.manage'
-  | 'patients.manage'
-  | 'appointments.manage'
-  | 'medical-records.manage'
-  | 'prescriptions.manage'
-  | 'nursing.manage'
-  | 'attendance.manage'
-  | 'payroll.manage'
-  | 'reports.view'
-  | 'organization.settings'
-  | 'roles.manage';
+  | 'employees.manage' | 'leave.manage' | 'attendance.manage' | 'payroll.manage'
+  | 'patients.register' | 'appointments.manage' | 'patient.queue.manage'
+  | 'assigned-patients.manage' | 'medical-records.manage' | 'prescriptions.manage'
+  | 'consultations.manage' | 'vital-signs.manage' | 'nursing-tasks.manage'
+  | 'ward.manage' | 'reports.view' | 'departments.manage' | 'operations.manage'
+  | 'employees.accounts' | 'roles.manage' | 'organization.settings';
 
 export const ROLE_PERMISSIONS: Record<ApplicationRole, readonly Permission[]> = {
-  ORG_ADMIN: [
-    'employees.manage', 'patients.manage', 'appointments.manage', 'medical-records.manage',
-    'prescriptions.manage', 'nursing.manage', 'attendance.manage', 'payroll.manage',
-    'reports.view', 'organization.settings', 'roles.manage',
-  ],
-  HR: ['employees.manage', 'attendance.manage', 'payroll.manage', 'reports.view'],
-  RECEPTIONIST: ['patients.manage', 'appointments.manage'],
-  DOCTOR: ['patients.manage', 'appointments.manage', 'medical-records.manage', 'prescriptions.manage', 'reports.view'],
-  NURSE: ['patients.manage', 'nursing.manage', 'medical-records.manage'],
-  MANAGER: ['employees.manage', 'patients.manage', 'appointments.manage', 'attendance.manage', 'payroll.manage', 'reports.view'],
+  ORG_ADMIN: ['employees.accounts', 'roles.manage', 'organization.settings'],
+  HR: ['employees.manage', 'attendance.manage', 'leave.manage', 'payroll.manage'],
+  RECEPTIONIST: ['patients.register', 'appointments.manage', 'patient.queue.manage'],
+  DOCTOR: ['assigned-patients.manage', 'medical-records.manage', 'prescriptions.manage', 'consultations.manage'],
+  NURSE: ['assigned-patients.manage', 'vital-signs.manage', 'nursing-tasks.manage', 'ward.manage'],
+  MANAGER: ['reports.view', 'departments.manage', 'operations.manage'],
 };
 
 export function isApplicationRole(role: unknown): role is ApplicationRole {

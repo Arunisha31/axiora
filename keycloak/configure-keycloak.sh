@@ -11,9 +11,18 @@ if [[ -z "$password" ]]; then
 fi
 
 kcadm="/opt/keycloak/bin/kcadm.sh"
-"$kcadm" config credentials \
-  --server http://localhost:8080 --realm master \
-  --user "$admin" --password "$password" --client admin-cli >/dev/null
+for attempt in $(seq 1 60); do
+  if "$kcadm" config credentials \
+    --server http://127.0.0.1:8080 --realm master \
+    --user "$admin" --password "$password" --client admin-cli >/dev/null 2>&1; then
+    break
+  fi
+  if [[ "$attempt" == "60" ]]; then
+    echo "Keycloak did not become ready or admin credentials were rejected" >&2
+    exit 1
+  fi
+  sleep 2
+done
 
 ensure_role() {
   local role="$1"
@@ -32,6 +41,8 @@ ensure_role RECEPTIONIST
 ensure_role DOCTOR
 ensure_role NURSE
 ensure_role MANAGER
+
+"$kcadm" update "realms/$realm" -s 'eventsListeners=["jboss-logging","axiora-role-sync"]' >/dev/null
 
 ensure_dev_user() {
   local username="$1"

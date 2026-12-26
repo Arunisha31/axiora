@@ -91,7 +91,7 @@ jobs:
         run: npm install
 
       - name: Run coverage
-        run: node .\scripts\run-coverage.mjs
+        run: node scripts\run-coverage.mjs
 
       - name: Code coverage Report
         if: always()

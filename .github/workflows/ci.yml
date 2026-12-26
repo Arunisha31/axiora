@@ -82,7 +82,12 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install dependencies
+      - name: Install frontend dependencies 
+        working-directory: frontend
+        run: npm install
+      
+      - name: Install backend dependencies
+        working-directory: backend
         run: npm install
 
       - name: Run coverage
@@ -94,6 +99,9 @@ jobs:
         continue-on-error: true
         with:
           name: Code-coverage
-          path: coverage/index.html
+          path: | 
+            coverage/
+            frontend/coverage/
+            backend/coverage/
           retention-days: 1
         

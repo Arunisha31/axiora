@@ -56,19 +56,18 @@ jobs:
         uses: actions/setup-node@v7
 
       - name: Install dependencies
-        run: |
-          cd backend
-          npm install
+        working-directory: backend
+        run: npm install
         
       - name: Generate Prisma
-        run: |
-          cd backend
-          npx --no-install prisma generate
+        working-directory: backend
+        run: npx --no-install prisma generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/axiora?schema=public
 
       - name: Unit test for backend
-        run: |
-          cd backend/src
-          npm test
+        working-directory: backend
+        run: npm test
       
     
         

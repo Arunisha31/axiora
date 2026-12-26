@@ -41,6 +41,29 @@ jobs:
           cd frontend
           npm test
 
-  
+  Unit-Testing-Backend:
+    name: Unit Testing - ${{matrix.os}} | Node JS version - 
+    
+    strategy:
+      matrix:
+        node_version: [24]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout RepoRepository
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.JS ${{matrix.nodeJS_version}}
+        uses: actions/setup-node@v7
+
+      - name: Install dependencies
+        run: |
+          cd backend
+          npm install
+
+      - name: Unit test for backend
+        run: |
+          cd src
+          npm test
+      
     
         

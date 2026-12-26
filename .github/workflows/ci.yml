@@ -90,6 +90,11 @@ jobs:
         working-directory: backend
         run: npm install
 
+      - name: Generate Prisma client
+        working-directory: backend
+        run: npx --no-install prisma generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/axiora?schema=public
       - name: Run coverage
         run: node scripts\run-coverage.mjs
 

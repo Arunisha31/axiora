@@ -62,7 +62,7 @@ jobs:
 
       - name: Unit test for backend
         run: |
-          
+          cd backend/src
           npm test
       
     

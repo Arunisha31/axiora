@@ -41,6 +41,7 @@ import ShiftTemplates from './modules/hr/pages/ShiftTemplates';
 import ShiftRotations from './modules/hr/pages/ShiftRotations';
 import EmployeeShiftHistory from './modules/hr/pages/EmployeeShiftHistory';
 import PayrollWorkspace from './modules/hr/pages/PayrollWorkspace';
+import HRReportsWorkspace from './modules/hr/pages/HRReportsWorkspace';
 import './styles/dashboard.css';
 import { isApplicationRole, ROLE_DASHBOARD_PATH, ROLE_LABELS, type ApplicationRole } from './config/roles';
 import './App.css';
@@ -414,6 +415,13 @@ function HRDashboardContent({ isBase }: { isBase: boolean }) {
       ? payrollSection as 'overview' | 'components' | 'structures' | 'assignments' | 'overtime' | 'processing' | 'history' | 'reports' | 'settings'
       : 'overview';
     return <PayrollWorkspace section={section} />;
+  }
+  if (location.pathname.startsWith('/dashboard/hr/reports')) {
+    const reportSection = location.pathname.split('/').pop();
+    const section = ['overview', 'workforce', 'departments', 'attendance', 'leaves', 'shifts', 'payroll', 'custom'].includes(reportSection ?? '')
+      ? reportSection as 'overview' | 'workforce' | 'departments' | 'attendance' | 'leaves' | 'shifts' | 'payroll' | 'custom'
+      : 'overview';
+    return <HRReportsWorkspace section={section} />;
   }
   if (leaveDetails?.params.leaveId && !['overview', 'requests', 'apply', 'calendar', 'balances', 'types'].includes(leaveDetails.params.leaveId)) {
     return <LeaveRequestDetails key={leaveDetails.params.leaveId} id={leaveDetails.params.leaveId} />;

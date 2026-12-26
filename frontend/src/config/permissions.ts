@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   ATTENDANCE: 'attendance.manage',
   SHIFT_MANAGEMENT: 'shift.manage',
   PAYROLL: 'payroll.manage',
+  HR_REPORTS: 'hr.reports.view',
   REPORTS: 'reports.view',
   DEPARTMENT_MANAGEMENT: 'departments.manage',
   OPERATIONAL_MANAGEMENT: 'operations.manage',

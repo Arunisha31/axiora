@@ -17,7 +17,7 @@ on:
 
 jobs:
   Unit-Testing-Frontend:
-    name: Unit Testing - ${{ matrix.os }} | ${{ matrix. }}
+    name: Unit Testing - ${{ matrix.os }} | Node JS version ${{ matrix.nodeJS_version }}
     strategy:
       matrix:
         nodeJS_version: [24]

@@ -59,6 +59,9 @@ jobs:
         run: |
           cd backend
           npm install
+        
+      - name: Generate Prisma
+        run: npx prisma generate
 
       - name: Unit test for backend
         run: |

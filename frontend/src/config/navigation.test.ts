@@ -5,7 +5,7 @@ describe('role navigation', () => {
   it('keeps role navigation isolated', () => {
     const hr = flattenNavigation(ROLE_NAVIGATION.HR).map((item) => item.path);
     const doctor = flattenNavigation(ROLE_NAVIGATION.DOCTOR).map((item) => item.path);
-    expect(hr).toContain('/dashboard/hr/payroll');
+    expect(hr).toContain('/dashboard/hr/payroll/overview');
     expect(hr).not.toContain('/dashboard/doctor/patients');
     expect(doctor).not.toContain('/dashboard/hr/payroll');
   });

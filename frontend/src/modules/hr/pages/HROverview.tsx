@@ -6,10 +6,12 @@ import { getHROverview } from '../api/hr.api';
 import { getAttendanceOverview } from '../api/attendance.api';
 import { getLeaveOverview } from '../api/leave.api';
 import { getShiftOverview } from '../api/shift.api';
+import { getPayrollOverview } from '../api/payroll.api';
 import type { AttendanceOverview } from '../types/attendance.types';
 import type { HROverview as HROverviewData } from '../types/hr.types';
 import type { LeaveOverview as LeaveOverviewData } from '../types/leave.types';
 import type { ShiftOverview as ShiftOverviewData } from '../types/shift.types';
+import type { PayrollOverview } from '../types/payroll.types';
 
 export default function HROverview() {
   const auth = useAuth();
@@ -17,6 +19,7 @@ export default function HROverview() {
   const [attendance, setAttendance] = useState<AttendanceOverview | null>(null);
   const [leave, setLeave] = useState<LeaveOverviewData | null>(null);
   const [shifts, setShifts] = useState<ShiftOverviewData | null>(null);
+  const [payroll, setPayroll] = useState<PayrollOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -27,10 +30,12 @@ export default function HROverview() {
       await keycloak.updateToken(30);
       if (!keycloak.token) throw new Error('Keycloak did not provide an access token.');
       const [overview, attendanceOverview, leaveOverview, shiftOverview] = await Promise.all([getHROverview(keycloak.token), getAttendanceOverview(keycloak.token), getLeaveOverview(keycloak.token), getShiftOverview(keycloak.token)]);
+      const payrollResult = await getPayrollOverview(keycloak.token).then((value) => ({ value })).catch(() => ({ value: null }));
       setData(overview);
       setAttendance(attendanceOverview);
       setLeave(leaveOverview);
       setShifts(shiftOverview);
+      setPayroll(payrollResult.value);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load HR overview.');
     } finally {
@@ -74,6 +79,12 @@ export default function HROverview() {
         <StatCard label="Scheduled today" value={shifts.statistics.employeesScheduledToday} />
         <StatCard label="Unassigned today" value={shifts.statistics.unassignedEmployees} tone="amber" />
         <StatCard label="Schedule conflicts" value={shifts.statistics.schedulingConflicts} tone={shifts.statistics.schedulingConflicts ? 'rose' : undefined} />
+        {payroll && <>
+          <StatCard label="Current month payroll" value={`₹${payroll.statistics.currentMonthGrossPayroll}`} />
+          <StatCard label="Employees without salary" value={payroll.statistics.employeesWithoutSalaryStructures} tone="amber" />
+          <StatCard label="Pending payroll approvals" value={payroll.statistics.pendingPayrollApprovals} tone="amber" />
+          <StatCard label="Recorded salary payments" value={payroll.statistics.recordedSalaryPayments} />
+        </>}
       </section>
       <section className="hr-chart-grid">
         <article className="dashboard-card">

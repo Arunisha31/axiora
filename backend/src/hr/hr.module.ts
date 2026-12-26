@@ -10,11 +10,13 @@ import { LeaveController } from './leave.controller.js';
 import { LeaveService } from './leave.service.js';
 import { ShiftController } from './shift.controller.js';
 import { ShiftService } from './shift.service.js';
+import { PayrollController } from './payroll.controller.js';
+import { PayrollService } from './payroll.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 
 @Module({
   imports: [AuthModule],
-  controllers: [HrController, AttendanceController, LeaveController, ShiftController],
-  providers: [HrService, EmployeeService, DepartmentService, AttendanceService, LeaveService, ShiftService, HrOrganizationService],
+  controllers: [HrController, AttendanceController, LeaveController, ShiftController, PayrollController],
+  providers: [HrService, EmployeeService, DepartmentService, AttendanceService, LeaveService, ShiftService, HrOrganizationService, PayrollService],
 })
 export class HrModule {}

@@ -58,7 +58,17 @@ export const ROLE_NAVIGATION: Record<ApplicationRole, NavItem[]> = {
       item('hr-shifts-templates', 'Shift Templates', '/dashboard/hr/shifts/templates', 'settings', 3, ['shift.manage']),
       item('hr-shifts-rotations', 'Shift Rotations', '/dashboard/hr/shifts/rotations', 'calendar', 4, ['shift.manage']),
     ]),
-    item('hr-payroll', 'Payroll', '/dashboard/hr/payroll', 'report', 6, ['payroll.manage']),
+    item('hr-payroll', 'Payroll Management', '/dashboard/hr/payroll/overview', 'report', 6, ['payroll.manage'], [
+      item('hr-payroll-overview', 'Payroll Overview', '/dashboard/hr/payroll/overview', 'report', 1, ['payroll.manage']),
+      item('hr-payroll-components', 'Salary Components', '/dashboard/hr/payroll/components', 'settings', 2, ['payroll.manage']),
+      item('hr-payroll-structures', 'Salary Structures', '/dashboard/hr/payroll/structures', 'settings', 3, ['payroll.manage']),
+      item('hr-payroll-assignments', 'Employee Salaries', '/dashboard/hr/payroll/assignments', 'people', 4, ['payroll.manage']),
+      item('hr-payroll-overtime', 'Overtime Management', '/dashboard/hr/payroll/overtime', 'calendar', 5, ['payroll.manage']),
+      item('hr-payroll-processing', 'Process Payroll', '/dashboard/hr/payroll/processing', 'report', 6, ['payroll.manage']),
+      item('hr-payroll-history', 'Payroll History', '/dashboard/hr/payroll/history', 'calendar', 7, ['payroll.manage']),
+      item('hr-payroll-reports', 'Payroll Reports', '/dashboard/hr/payroll/reports', 'report', 8, ['payroll.manage']),
+      item('hr-payroll-settings', 'Payroll Settings', '/dashboard/hr/payroll/settings', 'settings', 9, ['payroll.manage']),
+    ]),
     item('hr-reports', 'HR Reports', '/dashboard/hr/reports', 'report', 7, ['employees.manage']),
   ],
   RECEPTIONIST: [

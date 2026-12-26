@@ -1,0 +1,44 @@
+name: AXIORA | Continuous Integration
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - README.md
+  pull_request:
+    types:
+      - opened
+      - closed
+    paths-ignore:
+      - README.md
+    branches:
+      - main
+      - test/*
+      - feature/*
+
+jobs:
+  Unit-Testing-Frontend:
+    name: Unit Testing - ${{ matrix.os }} | ${{ matrix. }}
+    strategy:
+      matrix:
+        nodeJS_version: [24]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout RepoRepository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.JS ${{matrix.nodeJS_version}}
+        uses: actions/setup-node@v7
+        with: 
+          node-version: ${{matrix.nodeJS_version}}
+      
+      - name: Install dependencies
+        run: npm install
+
+      - name: Unit test for frontend
+        run: |
+          cd frontend
+          npm test
+
+  
+    
+        

@@ -135,22 +135,47 @@ jobs:
         env:
           FRONTEND_IMAGE: ${{ secrets.DOCKER_IMG_FRONTEND }}:${{ github.sha }}
         run: |
-          
+          set -euo pipefail
+          container_name="axiora-frontend-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+          cleanup() {
+            sudo docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
 
           sudo docker run --detach \
             --name "$container_name" \
             --publish 127.0.0.1:8080:80 \
             "$FRONTEND_IMAGE"
 
-          if ! response=$(curl --fail --silent --show-error \
-            --retry 30 --retry-delay 2 --retry-connrefused --max-time 5 \
-            http://127.0.0.1:8080/); then
+          response=""
+          ready=false
+          for attempt in $(seq 1 30); do
+            if response=$(curl --fail --silent --max-time 3 \
+              http://127.0.0.1:8080/ 2>/dev/null); then
+              ready=true
+              break
+            fi
+
+            if [[ "$(sudo docker inspect --format '{{.State.Status}}' "$container_name")" != "running" ]]; then
+              sudo docker logs "$container_name"
+              echo "Frontend container stopped before becoming ready." >&2
+              exit 1
+            fi
+
+            sleep 2
+          done
+
+          if [[ "$ready" != "true" ]]; then
             sudo docker logs "$container_name"
-            echo "Frontend container did not serve its page successfully." >&2
+            echo "Frontend container did not serve a successful response after 30 attempts." >&2
             exit 1
           fi
 
-          
+          if ! grep -Fq '<title>AXIORA</title>' <<< "$response"; then
+            sudo docker logs "$container_name"
+            echo "Frontend container response did not contain the AXIORA page title." >&2
+            exit 1
+          fi
 
           echo "Frontend container smoke test passed."
 

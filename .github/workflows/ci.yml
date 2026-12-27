@@ -77,7 +77,7 @@ jobs:
     name: Code coveragea & report
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout RepoRepository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Setup Node.JS 24
@@ -113,37 +113,29 @@ jobs:
             backend/coverage/
           retention-days: 1
 
-  Capability-Check:
-    name: SonarQube Capability check
-    needs: [Unit-Testing-Frontend,Unit-Testing-Backend]
+  Static-Code-Analysis:
+    needs: [Code-Coverage]
+    name: Static Code Analysis | ESLint | ${{ matrix.component }}
+    strategy:
+      matrix:
+        component: [frontend, backend]
+      
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Capabiblity Check
-        run: |
+      - name: Set up node JS
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
-          echo "===== RAM ====="
-          free -h
+      - name: Install dependency ${{matrix.component}}
+        working-directory: ${{matrix.component}}
+        run: npm ci
 
-          echo "===== CPU ====="
-          nproc
-
-          echo "===== DISK ====="
-          df -h
-
-          echo "===== KERNEL ====="
-          sysctl vm.max_map_count
-          sysctl fs.file-max
-          ulimit -n
-          ulimit -u
-
-          echo "===== DOCKER ====="
-          docker --version
-          docker compose version
-
-          echo "===== CONTAINER USAGE ====="
-          docker stats --no-stream
+      - name: Run ESLint
+        working-directory: ${{matrix.component}}
+        run: npx eslint . --max-warnings 0
 
         

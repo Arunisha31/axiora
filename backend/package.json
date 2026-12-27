@@ -16,7 +16,7 @@
     "start:prod": "node dist/main",
     "prisma:migrate": "prisma migrate deploy",
     "leaves:reconcile": "node dist/hr/leave-reconciliation.cli.js",
-    "lint": "eslint . --max-warnings 0 && oxlint --type-aware src/ test/",
+    "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",

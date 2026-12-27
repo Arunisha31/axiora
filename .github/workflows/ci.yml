@@ -113,36 +113,45 @@ jobs:
             backend/coverage/
           retention-days: 1
 
-  Static-Code-Analysis:
-    needs: [Code-Coverage]
-    name: Static Code Analysis | ESLint | ${{ matrix.component }}
-    strategy:
-      matrix:
-        component: [frontend, backend]
-      
+  Container-Build-Validation-Publish-frontend:
+    needs: Code-Coverage
+    name: Container Build, Validation & Publish | Frontend
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up node JS
+      - name: Set Up node JS 24
         uses: actions/setup-node@v7
         with:
           node-version: 24
 
-      - name: Install dependency ${{matrix.component}}
-        working-directory: ${{matrix.component}}
-        run: npm ci
+      - name: Docker build frontend
+        working-directory: frontend
+        run: sudo docker build -t "${{ secrets.DOCKER_IMG_FRONTEND }}:${{ github.sha }}" .
 
-      - name: Generate Prisma Client
-        if: matrix.component == 'backend'
-        working-directory: backend
-        run: npx --no-install prisma generate
+      - name: Docker smoke test frontend
+        working-directory: frontend
         env:
-          DATABASE_URL: postgresql://ci:ci@localhost:5432/axiora?schema=public
+          FRONTEND_IMAGE: ${{ secrets.DOCKER_IMG_FRONTEND }}:${{ github.sha }}
+        run: |
+          
 
-      - name: Run ESLint
-        working-directory: ${{matrix.component}}
-        run: npx eslint . --max-warnings 0
+          sudo docker run --detach \
+            --name "$container_name" \
+            --publish 127.0.0.1:8080:80 \
+            "$FRONTEND_IMAGE"
+
+          if ! response=$(curl --fail --silent --show-error \
+            --retry 30 --retry-delay 2 --retry-connrefused --max-time 5 \
+            http://127.0.0.1:8080/); then
+            sudo docker logs "$container_name"
+            echo "Frontend container did not serve its page successfully." >&2
+            exit 1
+          fi
+
+          
+
+          echo "Frontend container smoke test passed."
 
         

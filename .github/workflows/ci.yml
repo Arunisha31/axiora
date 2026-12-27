@@ -134,6 +134,13 @@ jobs:
         working-directory: ${{matrix.component}}
         run: npm ci
 
+      - name: Generate Prisma Client
+        if: matrix.component == 'backend'
+        working-directory: backend
+        run: npx --no-install prisma generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/axiora?schema=public
+
       - name: Run ESLint
         working-directory: ${{matrix.component}}
         run: npx eslint . --max-warnings 0

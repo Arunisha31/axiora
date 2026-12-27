@@ -2,11 +2,14 @@ name: AXIORA | Continuous Integration
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths-ignore:
       - README.md
   pull_request:
     types:
       - opened
+      - synchronize
       - closed
     paths-ignore:
       - README.md

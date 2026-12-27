@@ -183,7 +183,20 @@ jobs:
     needs: [Code-Coverage]
     name: Container Build, Validation & Publish | Backend
     runs-on: ubuntu-latest
-    
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: axiora
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d axiora"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -197,8 +210,29 @@ jobs:
         working-directory: backend
         run: |
           sudo docker build \
+            --build-arg DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" \
             --tag "${{ secrets.DOCKER_IMG_BACKEND }}:latest" \
             .
 
-      
-        
+      - name: Docker smoke test backend
+        env:
+          BACKEND_IMAGE: ${{ secrets.DOCKER_IMG_BACKEND }}:latest
+        run: |
+          set -euo pipefail
+          container_name="axiora-backend-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+          trap 'sudo docker rm --force "$container_name" >/dev/null 2>&1 || true' EXIT
+
+          sudo docker run --detach \
+            --name "$container_name" \
+            --network host \
+            --env PORT=3000 \
+            --env "DATABASE_URL=postgresql://ci:ci@localhost:5432/axiora?schema=public" \
+            --env KEYCLOAK_ISSUER=http://keycloak:8080/realms/axiora \
+            --env KEYCLOAK_JWKS_URI=http://keycloak:8080/realms/axiora/protocol/openid-connect/certs \
+            --env KEYCLOAK_AUDIENCE=axiora-backend \
+            "$BACKEND_IMAGE"
+
+          response=$(curl --fail --silent --show-error \
+            --max-time 5 --retry 30 --retry-delay 2 --retry-all-errors \
+            http://127.0.0.1:3000/api/health)
+          grep -Fq '"status":"ok"' <<< "$response"

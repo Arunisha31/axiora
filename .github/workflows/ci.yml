@@ -210,8 +210,8 @@ jobs:
           REGISTRY: ${{steps.login-ecr.outputs.registry}}
           REPOSITORY: axiora/frontend-registry
         run: |
-          sudo docker tag "${{secrets.DOCKER_IMG_FRONTEND}}:${{github.sha}}" "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
-          sudo docker push "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
+          docker tag "${{secrets.DOCKER_IMG_FRONTEND}}:${{github.sha}}" "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
+          docker push "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
 
       
 
@@ -303,8 +303,8 @@ jobs:
           REGISTRY: ${{steps.login-ecr.outputs.registry}}
           REPOSITORY: axiora/backend-registry
         run: |
-          sudo docker tag "${{secrets.DOCKER_IMG_BACKEND}}:${{github.sha}}" "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
-          sudo docker push "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
+          docker tag "${{secrets.DOCKER_IMG_BACKEND}}:${{github.sha}}" "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
+          docker push "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
 
   Container-Build-Validation-Publish-keycloak:
     needs: [Code-Coverage]
@@ -412,5 +412,5 @@ jobs:
           REPOSITORY: axiora/keycloak-registry
 
         run: |
-          sudo docker tag "${{secrets.DOCKER_IMG_KEYCLOAK}}:${{github.sha}}" "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
-          sudo docker push "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
+          docker tag "${{secrets.DOCKER_IMG_KEYCLOAK}}:${{github.sha}}" "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"
+          docker push "${{env.REGISTRY}}/${{env.REPOSITORY}}:${{github.sha}}"

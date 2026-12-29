@@ -10,6 +10,11 @@ jobs:
     Test-Auth_aws:
         name: Test connection aws
         runs-on: ubuntu-latest
+        environment:
+            name: Devlopment
+        defaults:
+          run:
+            working-directory: ${{ vars.DEV_TF_PATH }}
         steps:
             - name: checkout Repository
               uses: actions/checkout@v4

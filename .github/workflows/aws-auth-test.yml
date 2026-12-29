@@ -12,9 +12,7 @@ jobs:
         runs-on: ubuntu-latest
         environment:
             name: Development-Apply
-        defaults:
-          run:
-            working-directory: ${{ vars.DEV_TF_PATH }}
+        
         steps:
             - name: checkout Repository
               uses: actions/checkout@v4

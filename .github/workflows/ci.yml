@@ -6,6 +6,7 @@ on:
       - main
     paths-ignore:
       - README.md
+      - 'terraform/**'
   pull_request:
     types:
       - opened
@@ -13,10 +14,11 @@ on:
       - closed
     paths-ignore:
       - README.md
+      - 'terraform/**'
     branches:
       - main
-      - test/*
-      - feature/*
+      - 'test/**'
+      - 'feature/**'
 
 jobs:
   Unit-Testing-Frontend:

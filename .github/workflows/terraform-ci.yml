@@ -1,0 +1,70 @@
+name: AXIORA | Infrastructure CI
+
+on:
+    workflow_dispatch:
+    
+    push: 
+        branches: 
+            - main
+        paths: 
+            - 'terraform/**'
+concurrency: 
+    group: axiora-infrastructure-deployment
+    cancel-in-progress: false
+
+permissions: 
+    id-token: write
+    contents: read
+
+
+
+jobs:
+    Terraform-Validation-Plan:
+        name: Terraform Validation & Plan
+        runs-on: ubuntu-latest
+        environment:
+            name: Devlopment
+        defaults:
+          run:
+            working-directory: ${{ vars.DEV_TF_PATH }}
+        steps:
+            - name: Checkout Repository
+              uses: actions/checkout@v4
+
+            - name: Setup Terraform
+              uses: hashicorp/setup-terraform@v4
+              with:
+                  terraform_version: 1.14.6
+
+            - name: Terraform Format Check
+              working-directory: terraform
+              run: terraform fmt -check -recursive
+              
+
+            - name: Configure AWS Credentials via OIDC
+              uses: aws-actions/configure-aws-credentials@v6
+              with:
+                  role-to-assume: ${{vars.AWS_TERRAFORM_ROLE_ARN}}
+                  aws-region: ${{vars.AWS_REGION}}
+
+            - name: Terraform Init
+              run: terraform init -input=false
+
+            - name: Terraform Validate
+              run: terraform validate
+
+            - name: Terraform Plan
+              run: terraform plan -input=false -out=tfplan
+
+            - name: Upload Terraform Plan
+              uses: actions/upload-artifact@v7
+              with:
+                name: Terraform-deployment-plan
+                path: ${{vars.DEV_TF_PATH}}/tfplan
+                retention-days: 1
+                if-no-files-found: error
+
+
+              
+
+            

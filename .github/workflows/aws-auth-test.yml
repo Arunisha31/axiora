@@ -11,7 +11,7 @@ jobs:
         name: Test connection aws
         runs-on: ubuntu-latest
         environment:
-            name: Devlopment
+            name: Development-Apply
         defaults:
           run:
             working-directory: ${{ vars.DEV_TF_PATH }}

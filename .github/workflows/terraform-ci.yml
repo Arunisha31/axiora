@@ -64,7 +64,42 @@ jobs:
                 retention-days: 1
                 if-no-files-found: error
 
+    Terraform-Apply-Verify:
+        needs: Terraform-Validation-Plan
+        name: Terraform Apply & Verify
+        runs-on: ubuntu-latest
+        environment: 
+            name: Development-Apply
 
-              
+        defaults:
+          run:
+            working-directory: ${{vars.DEV_TF_PATH}}
+        steps:
+            - name: Checkout Repository
+              uses: actions/checkout@v4
 
+            - name: Setup Terraform
+              uses: hashicorp/setup-terraform@v4
+              with:
+                  terraform_version: 1.14.6
+
+            - name: Configure AWS Credentials via OIDC
+              uses: aws-actions/configure-aws-credentials@v6
+              with:
+                  role-to-assume: ${{vars.AWS_TERRAFORM_ROLE_ARN}}
+                  aws-region: ${{vars.AWS_REGION}}
             
+            - name: Terraform Init
+              run: terraform init -input=false
+
+            - name: Download Terraform Plan
+              uses: actions/download-artifact@v4
+              with: 
+                name: Terraform-deployment-plan
+                path: ${{vars.DEV_TF_PATH}}
+
+            - name: Terraform Apply
+              run: terraform apply -input=false tfplan
+
+            - name: Verify ECR Repositories
+              run: aws ecr describe-repositories

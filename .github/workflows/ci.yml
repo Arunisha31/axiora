@@ -238,3 +238,77 @@ jobs:
             --max-time 5 --retry 30 --retry-delay 2 --retry-all-errors \
             http://127.0.0.1:3000/api/health)
           grep -Fq '"status":"ok"' <<< "$response"
+
+  Container-Build-Validation-Publish-keycloak:
+    needs: [Code-Coverage]
+    name: Container Build, Validation & Publish | Keycloak
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: keycloak
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set Up node JS version 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Docker build keycloak
+        env:
+          KEYCLOAK_IMAGE: ${{ secrets.DOCKER_IMG_KEYCLOAK }}:latest
+        run: sudo docker build --tag "$KEYCLOAK_IMAGE" .
+
+      - name: Docker smoke test keycloak
+        env:
+          KEYCLOAK_IMAGE: ${{ secrets.DOCKER_IMG_KEYCLOAK }}:latest
+        run: |
+          set -euo pipefail
+          container_name="axiora-keycloak-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+          trap 'sudo docker rm --force "$container_name" >/dev/null 2>&1 || true' EXIT
+
+          sudo docker run --detach \
+            --name "$container_name" \
+            --publish 127.0.0.1:8080:8080 \
+            --env KC_HEALTH_ENABLED=true \
+            --env AXIORA_FRONTEND_URL=http://localhost:5173 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/keycloak/axiora-realm.json,target=/opt/keycloak/data/import/axiora-realm.json,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/keycloak/themes,target=/opt/keycloak/themes,readonly" \
+            "$KEYCLOAK_IMAGE" \
+            start-dev --import-realm
+
+          response=""
+          ready=false
+          for attempt in $(seq 1 60); do
+            if response=$(curl --fail --silent --max-time 5 \
+              http://127.0.0.1:8080/realms/axiora/.well-known/openid-configuration 2>/dev/null); then
+              ready=true
+              break
+            fi
+
+            if [[ "$(sudo docker inspect --format '{{.State.Status}}' "$container_name")" != "running" ]]; then
+              sudo docker logs "$container_name"
+              echo "Keycloak container stopped before the AXIORA realm became available." >&2
+              exit 1
+            fi
+
+            sleep 2
+          done
+
+          if [[ "$ready" != "true" ]]; then
+            sudo docker logs "$container_name"
+            echo "Keycloak did not publish AXIORA realm discovery metadata after 60 attempts." >&2
+            exit 1
+          fi
+
+          if ! jq --exit-status \
+            '(.issuer | endswith("/realms/axiora")) and (.jwks_uri | endswith("/protocol/openid-connect/certs"))' \
+            <<< "$response" >/dev/null; then
+            sudo docker logs "$container_name"
+            echo "Keycloak returned invalid AXIORA realm discovery metadata." >&2
+            exit 1
+          fi
+
+          echo "Keycloak smoke test passed."

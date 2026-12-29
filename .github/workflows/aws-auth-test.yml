@@ -10,8 +10,7 @@ jobs:
     Test-Auth_aws:
         name: Test connection aws
         runs-on: ubuntu-latest
-        environment:
-            name: Development-Apply
+        
         
         steps:
             - name: checkout Repository

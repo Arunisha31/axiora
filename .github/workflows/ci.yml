@@ -135,7 +135,7 @@ jobs:
       - name: Docker smoke test frontend
         working-directory: frontend
         env:
-          FRONTEND_IMAGE: ${{ secrets.DOCKER_IMG_FRONTEND }}:${{ github.sha }}
+          FRONTEND_IMAGE: "${{ secrets.DOCKER_IMG_FRONTEND }}:${{ github.sha }}"
         run: |
           set -euo pipefail
           container_name="axiora-frontend-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
@@ -180,6 +180,15 @@ jobs:
           fi
 
           echo "Frontend container smoke test passed."
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: "${{secrets.DOCKER_IMG_FRONTEND }}:${{github.sha}}"
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
 
   Container-Build-Validation-Publish-backend:
     needs: [Code-Coverage]
@@ -213,12 +222,12 @@ jobs:
         run: |
           sudo docker build \
             --build-arg DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" \
-            --tag "${{ secrets.DOCKER_IMG_BACKEND }}:latest" \
+            --tag "${{ secrets.DOCKER_IMG_BACKEND }}:${{github.sha}}" \
             .
 
       - name: Docker smoke test backend
         env:
-          BACKEND_IMAGE: ${{ secrets.DOCKER_IMG_BACKEND }}:latest
+          BACKEND_IMAGE: "${{ secrets.DOCKER_IMG_BACKEND }}:${{github.sha}}"
         run: |
           set -euo pipefail
           container_name="axiora-backend-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
@@ -239,6 +248,16 @@ jobs:
             http://127.0.0.1:3000/api/health)
           grep -Fq '"status":"ok"' <<< "$response"
 
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: "${{secrets.DOCKER_IMG_BACKEND}}:${{github.sha}}"
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
   Container-Build-Validation-Publish-keycloak:
     needs: [Code-Coverage]
     name: Container Build, Validation & Publish | Keycloak
@@ -258,12 +277,12 @@ jobs:
 
       - name: Docker build keycloak
         env:
-          KEYCLOAK_IMAGE: ${{ secrets.DOCKER_IMG_KEYCLOAK }}:latest
+          KEYCLOAK_IMAGE: "${{ secrets.DOCKER_IMG_KEYCLOAK }}:${{github.sha}}"
         run: sudo docker build --tag "$KEYCLOAK_IMAGE" .
 
       - name: Docker smoke test keycloak
         env:
-          KEYCLOAK_IMAGE: ${{ secrets.DOCKER_IMG_KEYCLOAK }}:latest
+          KEYCLOAK_IMAGE: "${{ secrets.DOCKER_IMG_KEYCLOAK }}:${{github.sha}}"
         run: |
           set -euo pipefail
           container_name="axiora-keycloak-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
@@ -312,3 +331,13 @@ jobs:
           fi
 
           echo "Keycloak smoke test passed."
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: "${{secrets.DOCKER_IMG_KEYCLOAK}}:${{github.sha}}"
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'

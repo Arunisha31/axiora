@@ -1,15 +1,15 @@
 variable "region" {
-    type = string
+  type = string
 }
 
 variable "repository_names" {
-    type = list(string)
+  type = list(string)
 }
 
 variable "project_name" {
-    type = string
+  type = string
 }
 
-variable "retention_days"{
-    type = number
+variable "retention_days" {
+  type = number
 }

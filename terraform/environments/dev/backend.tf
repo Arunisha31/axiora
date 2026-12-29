@@ -1,9 +1,9 @@
 terraform {
   backend "s3" {
-    bucket = "axiora-terraform-state-us-east"
-    key = "dev/terraform.tfstate"
-    region = "us-east-1"
-    encrypt = true
+    bucket       = "axiora-terraform-state-us-east"
+    key          = "dev/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
     use_lockfile = true
   }
 }

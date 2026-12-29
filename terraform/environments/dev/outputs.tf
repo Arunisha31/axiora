@@ -3,7 +3,7 @@ output "repository_arn" {
 }
 
 output "repository_url" {
-    value = module.ecr.repository_url
+  value = module.ecr.repository_url
 }
 
 output "registry_ids" {

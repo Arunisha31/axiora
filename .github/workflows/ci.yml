@@ -203,11 +203,11 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v1
         with:
-          registries: axiora/frontend-registry
+          registries: ${{secrets.ACCOUNT_ID}}
 
       - name: Push docker image to Amazon ECR
         env:
-          REGISTRY: ${{steps.login-ecr.outputs.registry}}
+          REGISTRY: axiora/frontend-registry
         run: |
           sudo docker tag ${{env.REGISTRY}}/${{secrets.DOCKER_IMG_FRONTEND}}:${{github.sha}}
           sudo docker push ${{env.REGISTRY}}/${{secrets.DOCKER_IMG_FRONTEND}}:${{github.sha}}
@@ -295,11 +295,11 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v1
         with:
-          registries: axiora/backend-registry
+          registries: ${{secrets.ACCOUNT_ID}}
 
       - name: Push docker image to Amazon ECR
         env:
-          REGISTRY: ${{steps.login-ecr.outputs.registry}}
+          REGISTRY: axiora/backend-registry
         run: |
           sudo docker tag ${{env.REGISTRY}}/${{secrets.DOCKER_IMG_BACKEND}}:${{github.sha}}
           sudo docker push ${{env.REGISTRY}}/${{secrets.DOCKER_IMG_BACKEND}}:${{github.sha}}
@@ -391,7 +391,7 @@ jobs:
           vuln-type: 'os,library'
           severity: 'HIGH,CRITICAL'
 
-          
+
       - name: AWS OIDC Authentication
         uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -402,11 +402,11 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v1
         with:
-          registries: axiora/keycloak-registry
+          registries: ${{secrets.ACCOUNT_ID}}
 
       - name: Push docker image to Amazon ECR
         env:
-          REGISTRY: ${{steps.login-ecr.outputs.registry}}
+          REGISTRY: axiora/keycloak-registry
         run: |
           sudo docker tag ${{env.REGISTRY}}/${{secrets.DOCKER_IMG_KEYCLOAK}}:${{github.sha}}
           sudo docker push ${{env.REGISTRY}}/${{secrets.DOCKER_IMG_KEYCLOAK}}:${{github.sha}}

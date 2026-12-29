@@ -385,26 +385,26 @@ jobs:
       - name: Debug OIDC Claims
         shell: bash
         run: |
-                TOKEN=$(curl -fsS \
-                -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-                "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
-                | jq -er '.value')
+          TOKEN=$(curl -fsS \
+          -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+          | jq -er '.value')
 
-                echo "::add-mask::$TOKEN"
-                export TOKEN
+          echo "::add-mask::$TOKEN"
+          export TOKEN
 
-                python3 - <<'PY'
-                import os
-                import json
-                import base64
+          python3 - <<'PY'
+          import os
+          import json
+          import base64
 
-                payload = os.environ["TOKEN"].split(".")[1]
-                payload += "=" * (-len(payload) % 4)
-                claims = json.loads(base64.urlsafe_b64decode(payload))
+          payload = os.environ["TOKEN"].split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload))
 
-                for key in ["iss", "aud", "sub", "repository", "ref"]:
-                    print(f"{key}: {claims.get(key)}")
-                PY
+          for key in ["iss", "aud", "sub", "repository", "ref"]:
+              print(f"{key}: {claims.get(key)}")
+          PY
 
       - name: AWS OIDC Authentication
         uses: aws-actions/configure-aws-credentials@v6

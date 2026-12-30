@@ -40,7 +40,7 @@ module "route_table" {
 }
 
 module "alb_security_group" {
-  source = "../../modules/security_group"
+  source = "../../modules/Security_Group"
 
   project_name        = var.project_name
   Environment         = var.environment

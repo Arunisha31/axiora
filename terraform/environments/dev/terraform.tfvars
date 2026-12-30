@@ -4,3 +4,27 @@ project_name = "axiora"
 repository_names = ["frontend-registry", "backend-registry", "keycloak-registry"]
 
 retention_days = 10
+cidr_block_vpc = "10.0.0.0/16"
+environment    = "dev"
+
+public_subnets = {
+  "public-1" = {
+    cidr_block        = "10.0.1.0/24"
+    availability_zone = "us-east-1a"
+  }
+  "public-2" = {
+    cidr_block        = "10.0.2.0/24"
+    availability_zone = "us-east-1b"
+  }
+}
+
+private_subnets = {
+  "private-1" = {
+    cidr_block        = "10.0.3.0/24"
+    availability_zone = "us-east-1a"
+  }
+  "private-2" = {
+    cidr_block        = "10.0.4.0/24"
+    availability_zone = "us-east-1b"
+  }
+}

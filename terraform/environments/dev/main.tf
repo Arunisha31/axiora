@@ -73,3 +73,34 @@ module "alb_security_group" {
     }
   }
 }
+
+module "iam_role" {
+  source       = "../../modules/iam"
+  project_name = var.project_name
+  Environment  = var.environment
+}
+
+module "ec2_security_group" {
+  source = "../../modules/ec2_security_group"
+
+  project_name          = var.project_name
+  Environment           = var.environment
+  vpc_id                = module.vpc.vpc_id
+  alb_security_group_id = module.alb_security_group.security_group_id
+  application_port      = var.application_port
+}
+
+module "ec2" {
+  source                      = "../../modules/ec2"
+  project_name                = var.project_name
+  Environment                 = var.environment
+  volume_size                 = var.volume_size
+  volume_type                 = var.volume_type
+  security_group_ids          = [module.ec2_security_group.security_group_id]
+  public_subnets_id           = module.subnets.public_subnet_id["public-1"]
+  instance_profile            = module.iam_role.intence_profile_name
+  instance_type               = var.instance_type
+  associate_public_ip_address = var.associate_public_ip_address
+
+  depends_on = [module.route_table]
+}

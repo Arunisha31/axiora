@@ -43,3 +43,25 @@ variable "private_subnets" {
     availability_zone = string
   }))
 }
+
+variable "application_port" {
+  type = number
+}
+
+
+
+variable "volume_size" {
+  type = number
+}
+
+variable "volume_type" {
+  type = string
+}
+
+variable "instance_type" {
+  type = string
+}
+
+variable "associate_public_ip_address" {
+  type = bool
+}

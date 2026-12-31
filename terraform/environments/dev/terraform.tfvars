@@ -28,3 +28,9 @@ private_subnets = {
     availability_zone = "us-east-1b"
   }
 }
+application_port = 30080
+
+instance_type               = "t3.large"
+volume_size                 = 30
+volume_type                 = "gp3"
+associate_public_ip_address = true

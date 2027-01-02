@@ -150,7 +150,7 @@ variable "listener_port" {
   default = 80
 
   validation {
-    condition     = var.port >= 1 && var.port <= 65535 && floor(var.port) == var.port
+    condition     = var.listener_port >= 1 && var.listener_port <= 65535 && floor(var.listener_port) == var.listener_port
     error_message = "Invalid port! Port value should be between 1 to 65535"
   }
 }

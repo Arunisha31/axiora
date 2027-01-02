@@ -37,7 +37,7 @@ associate_public_ip_address = true
 
 LB_type   = "application"
 s3_bucket = "axiora-dev-log"
-s3_prefix = "log/alb/"
+s3_prefix = "log/alb"
 
 enable_alb = true
 

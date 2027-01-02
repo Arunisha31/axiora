@@ -23,6 +23,9 @@ resource "aws_instance" "ec2_creation" {
   }
   associate_public_ip_address = var.associate_public_ip_address
   user_data                   = file("${path.module}/user_data.sh")
-  user_data_replace_on_change = true
+  user_data_replace_on_change = false
+  lifecycle {
+    prevent_destroy = true
+  }
 
 }

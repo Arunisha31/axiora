@@ -39,7 +39,7 @@ LB_type   = "application"
 s3_bucket = "axiora-dev-log"
 s3_prefix = "log/alb"
 
-enable_alb = true
+enable_alb = false
 
 
 protocol             = "HTTP"

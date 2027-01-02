@@ -104,3 +104,47 @@ module "ec2" {
 
   depends_on = [module.route_table]
 }
+
+
+module "ALB" {
+  source       = "../../modules/ALB"
+  enable_alb   = var.enable_alb
+  project_name = var.project_name
+  Environment  = var.environment
+  s3_bucket    = var.s3_bucket
+  s3_prefix    = var.s3_prefix
+  sg           = [module.alb_security_group.security_group_id]
+  LB_type      = var.LB_type
+  subnets      = values(module.subnets.public_subnet_id)
+
+  depends_on = [module.route_table]
+}
+
+module "ALB_tg" {
+  source               = "../../modules/ALB_tg"
+  enable_alb           = var.enable_alb
+  project_name         = var.project_name
+  Environment          = var.environment
+  application_port     = var.application_port
+  vpc_id               = module.vpc.vpc_id
+  protocol             = var.protocol
+  target_type          = var.target_type
+  deregistration_delay = var.deregistration_delay
+  healthy_threshold    = var.healthy_threshold
+  unhealthy_threshold  = var.unhealthy_threshold
+  ec2_id               = module.ec2.ec2_id
+}
+
+module "ALB_listener" {
+  source        = "../../modules/ALB_listener"
+  project_name  = var.project_name
+  Environment   = var.environment
+  enable_alb    = var.enable_alb
+  listener_port = var.listener_port
+  protocol      = var.protocol
+  tg_arn        = module.ALB_tg.alb_tg_arn
+  lb_arn        = module.ALB.lb_arn
+  type_action   = var.type_action
+
+  depends_on = [module.ALB]
+}
